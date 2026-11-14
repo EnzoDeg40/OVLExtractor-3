@@ -79,7 +79,7 @@ void dump_side(std::ostream& out, const OvlParser& parser, OvlSide side) {
             << " -> '" << parser.string_from_offset(sp.stringpointer) << "'"
             << "  dataptr=" << hex(sp.datapointer)
             << "  isptr=" << sp.ispointer
-            << "  loaderptr=" << sp.loaderpointer
+            << "  stream=" << sp.side_stream
             << "  hash=" << hex(sp.hash) << "\n";
     }
     out << "\n";
@@ -91,7 +91,8 @@ void dump_side(std::ostream& out, const OvlParser& parser, OvlSide side) {
         out << "  [" << i << "] off=" << hex(lr.internal_offset)
             << "  loader#" << lr.loadernumber << "(" << ldr.name << "/" << ldr.tag << ")"
             << "  dataptr=" << hex(lr.datapointer)
-            << "  hasextra=" << lr.hasextradata
+            << "  extra=" << lr.extradata_count
+            << "  stream=" << lr.side_stream
             << "  symbolstructptr=" << hex(lr.symbolstructpointer)
             << "  nresolves=" << lr.num_symbolsresolve << "\n";
     }

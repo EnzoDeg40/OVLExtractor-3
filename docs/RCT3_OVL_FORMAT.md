@@ -44,7 +44,7 @@ Each side has:
 - A symbol-resolves table (relocation slots that bind pointers to symbol names)
 - A relocations table (pointer-fixup list)
 - An **extra-data stream** right after the relocations: for every loader
-  reference in order, `hasextradata` records of `{u32 size, bytes}` that are
+  reference in order, `extradata_count` records of `{u32 size, bytes}` that are
   not part of any block (`OvlData::extradata`, §4.1). This is where texture
   pixels live.
 
@@ -351,9 +351,9 @@ slot (resolved by symbol), `+0x30 u32 0x20001` (`0x10001` on some),
 
 The stream starts right after the relocation table — after one extra `u32`
 on v4 files and on v5 files whose header subversion is 1 — and holds, for
-every loader reference in on-disk order, `hasextradata` records of
-`{u32 size, bytes}` (the count is the low 16 bits of that field; the high
-16 bits are a side-stream id, §21.1). The
+every loader reference in on-disk order, `extradata_count` records of
+`{u32 size, bytes}` (`LoadReference::extradata_count`, the `u16` at +8;
+the `u16` at +0xA is a side-stream id, §21.1). The
 parser records each record's file position and size in
 `OvlData::extradata[loader_reference_index]`; `--dump` lists them. Besides
 textures, `txt` loaders of `Main` own two records each.
@@ -1766,7 +1766,7 @@ order, and what the writer does with it:
 |---|---|---|
 | Header, loaders, v5 loader extra | `FGRK`, header v2, OVL v5, one `txt` loader; per-loader `{0, symbol count}` | copied |
 | Chunk 1 | block 0 = the symbol-name string table (`Name:txt\0`, sorted by hash); blocks 1… = the UTF-16LE texts, ~16 KB per block | names copied, texts re-packed |
-| Chunk 3 | block 0 = symbol table (`{name ptr, data ptr, u16 1, u16 0xFFFF, hash}` × n); block 1 = loader references (`{0, data ptr, hasextradata, symbol ptr, 0}` × n) | pointers recomputed |
+| Chunk 3 | block 0 = symbol table (`{name ptr, data ptr, u16 1, u16 0xFFFF, hash}` × n); block 1 = loader references (`{0, data ptr, u16 extradata_count, u16 0, symbol ptr, 0}` × n) | pointers recomputed |
 | v5 extra struct (`temp` = 64 B) | the loader references that own extra data: `{u32 index, u16 0xFFFF, u16 1, u32 1, u16 1}` × 4 | copied |
 | Relocations | the 4 pointer fields of every symbol / loader reference, ascending | regenerated |
 | Extra data | one `{4, 1}` record for 4 of the `txt` loaders | copied |
@@ -1996,13 +1996,21 @@ Two header words of the symbol and loader-reference tables (chunk 2,
 `core/include/ovl/OvlTypes.hpp`) are really two `u16` each, as the Mac
 loader reads them (`decompile/ovl/README.md`, "Symboles et résolution"):
 
-| Record | Field (u32 here) | +8 u16 | +0xA u16 |
-|---|---|---|---|
-| `SymbolStruct` (16 B v4/v5, 12 B v1) | `ispointer` | `a`, role open (1 in the `gui/` text files) | side-stream id, `0xFFFF` = none |
-| `LoadReference` (20 B) | `hasextradata` | number of extra-data blocks (§4.1.1) | side-stream id |
+| Record | +8 u16 | +0xA u16 |
+|---|---|---|
+| `SymbolStruct` (16 B v4/v5, 12 B v1) | `ispointer` | `side_stream`: v5 `0xFFFF` = none (0 on 50 symbols), v1/v4 0 = none (0 everywhere) |
+| `LoadReference` (20 B) | `extradata_count`: number of extra-data records (§4.1.1) | `side_stream`: 0, except 1 on 50 v5 references |
 
-The parser still reads each as one `u32` and takes the extra-data count
-from its low half (the `+8` word); `LoadReference +0x10`
+`ispointer` is 1 exactly when a loader reference owns the symbol (its data
+is a loader object) and 0 for the plain data symbols, all `:flt` / `:int`
+(154 of 100 688 symbols over the install: v1 48, v4 40, v5 66). The game
+copies it into its symbol index (`decompile/ovl/ovl_symbols.h`
+`ovl_build_index_entry`, entry +0xC), but no read of it was found in the lookup
+FUN_100204834; the data symbols are found as the last slice of the index.
+The v4 entry is the same 16 B as v5: `{name, data, u16, u16, u32 hash}`
+(the parser used to read the hash as a `loaderpointer`).
+In the parser (`core/include/ovl/OvlTypes.hpp`) both records now hold the
+two `u16`; `LoadReference +0x10`
 (`symbolstoresolve`) is a counter the game decrements as references resolve.
 
 ### 21.2 Paths, queues, pools, changing rooms, enclosures
@@ -2312,7 +2320,7 @@ Variant (0x58 B):
 | 0x1C | Ref txt | description | |
 | 0x20, 0x24 | f32 | unk_20, unk_24 | adults about 1, cubs about 0.5 |
 | 0x28 | u32 | droppings_type | adults 1, cubs 0. `WAS_Decision` FUN_1004a870a → FUN_1002fee7e → FUN_1003415b4 creates a `Litter` of type 4 if 1, 5 if 2, 3 otherwise |
-| 0x2C | u32 | unk_2C | adults 1 … 3, cubs 5 |
+| 0x2C | u32 | crate | adults 1 … 3, cubs 5. Transport crate: Mac getter FUN_100761928 (same variant switch as FUN_100761608); FUN_10059e5f0 builds the model name `"Crate%02d"` from it (models in `WildAnimals\Crates\Crates`, 0 → `Crate04`), FUN_1002df33e looks up its size in the crate table (FUN_10059a8fe) |
 | 0x30 | Ref gsi | icon | |
 | 0x34, 0x38 | f32 | unk_34, unk_38 | always equal. Adults above cubs (lion 3.0 / 1.47) |
 | 0x3C..0x48 | f32 ×4 | unk_3C..unk_48 | mostly 0. Bears 0.61 ×2 |
@@ -2334,8 +2342,10 @@ Stats (36 B): `prey_count`, `prey` (→ char*[n] species names), `breeding_happi
 Static reading found no reader for the variant words: WildAnimalVisual (+0xD8) reads +0x00, +0x04, +0x08..+0x10,
 +0x50 and +0x54 only, and the callers of Mac FUN_1005539aa read species fields only. The variant is reached another
 way: a page-protection watch of the running game (RunDownZoo, `decompile/ovl/TYPES.md` §3) caught the readers of
-+0x18, +0x28 and +0x4C above. The other `unk_*` words (+0x14, +0x20, +0x24, +0x2C, +0x34..+0x48) were not read
-during 150 s of that zoo.
++0x18, +0x28 and +0x4C above. The game reads the variant through a family of getters
+(Mac FUN_100761608 … FUN_100765886, each one switching on animal+300); among them FUN_100761928 (+0x2C, `crate`),
+FUN_1007619d8 (+0x14), FUN_100762c6a … FUN_100762d5a (+0x34, +0x38, +0x3C, +0x40) and FUN_100762daa /
+FUN_100762dfc (+0x44 / +0x48 tested `!= 0`). Their callers are still to be read for the remaining `unk_*` names.
 
 #### `ent` — Entertainer = EntertainerDesc (14 objects, 14 pairs)
 

@@ -52,16 +52,22 @@ struct SymbolString {
 struct SymbolStruct {
     std::uint32_t stringpointer;
     std::uint32_t datapointer;
-    std::uint32_t ispointer;          // legacy ulong; v5 reads only low 2 bytes
-    std::uint32_t loaderpointer;      // legacy ulong; v5 reads only low 2 bytes
-    std::uint32_t hash;
+    // +8 u16: 1 when a loader reference owns the symbol (data = loader
+    // object), 0 for plain data symbols (`:flt`, `:int`). Exact over the
+    // whole install (docs §21.1).
+    std::uint16_t ispointer;
+    // +0xA u16: side-stream id the game checks before handing out the
+    // symbol; 0xFFFF = none on v5, 0 = none on v1/v4.
+    std::uint16_t side_stream;
+    std::uint32_t hash;               // +0xC, v4/v5 only (v1 entries are 12 B)
     std::uint32_t internal_offset;
 };
 
 struct LoadReference {
     std::uint32_t loadernumber;
     std::uint32_t datapointer;
-    std::uint32_t hasextradata;
+    std::uint16_t extradata_count;    // +8: {u32 size, bytes} records in the extra-data stream
+    std::uint16_t side_stream;        // +0xA: side-stream id (0 almost everywhere)
     std::uint32_t symbolstructpointer;
     std::uint32_t num_symbolsresolve;
     std::uint32_t internal_offset;
@@ -69,7 +75,7 @@ struct LoadReference {
 
 // One "extra data" chunk of a loader: a {u32 size, bytes} record in the stream
 // that follows the relocation table (docs §4.1). The loader-reference list
-// consumes that stream in order, `hasextradata` chunks per loader; the bytes
+// consumes that stream in order, `extradata_count` chunks per loader; the bytes
 // are not part of any relocatable block, so they are addressed by absolute
 // file position rather than by internal offset.
 struct ExtraChunk {

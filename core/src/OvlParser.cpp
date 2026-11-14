@@ -329,22 +329,12 @@ void OvlParser::parse_symbol_references(BinaryReader& r, OvlData& d, std::uint32
 
     for (std::uint32_t i = 0; i < count; ++i) {
         SymbolStruct ss{};
-        if (version == 1) {
-            ss.stringpointer = r.read_u32();
-            ss.datapointer   = r.read_u32();
-            ss.ispointer     = r.read_u32();
-        } else if (version == 4) {
-            ss.stringpointer  = r.read_u32();
-            ss.datapointer    = r.read_u32();
-            ss.ispointer      = r.read_u32();
-            ss.loaderpointer  = r.read_u32();
-        } else {  // v5
-            ss.stringpointer = r.read_u32();
-            ss.datapointer   = r.read_u32();
-            ss.ispointer     = r.read_u16();
-            ss.loaderpointer = r.read_u16();
-            ss.hash          = r.read_u32();
-        }
+        // Same layout for every version; v1 entries stop before the hash.
+        ss.stringpointer = r.read_u32();
+        ss.datapointer   = r.read_u32();
+        ss.ispointer     = r.read_u16();
+        ss.side_stream   = r.read_u16();
+        if (version != 1) ss.hash = r.read_u32();
         ss.internal_offset = loaderoffset;
         loaderoffset += per_entry;
         d.symbolpointers.push_back(ss);
@@ -362,7 +352,8 @@ void OvlParser::parse_loader_references(BinaryReader& r, OvlData& d) {
         LoadReference lr{};
         lr.loadernumber        = r.read_u32();
         lr.datapointer         = r.read_u32();
-        lr.hasextradata        = r.read_u32();
+        lr.extradata_count     = r.read_u16();
+        lr.side_stream         = r.read_u16();
         lr.symbolstructpointer = r.read_u32();
         lr.num_symbolsresolve  = r.read_u32();
         lr.internal_offset     = loaderoffset;
@@ -401,7 +392,7 @@ void OvlParser::parse_symbol_resolves(BinaryReader& r, OvlData& d, std::uint32_t
 // The per-loader "extra data" stream (docs §4.1). It starts right after the
 // relocation table — after one extra u32 on v4 files and on v5 files whose
 // subversion flag is set (rct3dump reads `size` there, OpenCobra skips it) —
-// and holds, for every loader reference in order, `hasextradata` records of
+// and holds, for every loader reference in order, `extradata_count` records of
 // {u32 size, size bytes}. The game consumes the stream while executing the
 // loaders, so the association is positional: that is how a `flic` finds its
 // page index and a `btbl` its FlicHeader table and pixel payloads.
@@ -415,8 +406,7 @@ void OvlParser::parse_extradata(BinaryReader& r, OvlData& d, std::uint32_t versi
     std::uint64_t pos = start;
     const std::uint64_t end = r.size();
     for (std::size_t i = 0; i < d.loaderreference.size(); ++i) {
-        std::uint32_t count = d.loaderreference[i].hasextradata;
-        if (version == 5) count &= 0xFFFFu;  // v5 packs a second u16 in the high half
+        std::uint32_t count = d.loaderreference[i].extradata_count;
         for (std::uint32_t c = 0; c < count; ++c) {
             if (pos + 4 > end) return;
             r.seek(pos);

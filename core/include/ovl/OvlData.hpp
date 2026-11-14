@@ -41,7 +41,7 @@ struct OvlData {
     std::vector<SymbolResolve>  symbolresolves;
     // extradata[i] = the chunks owned by loaderreference[i] (docs §4.1): the
     // btbl table + pixel payloads, a flic's page index, … Empty for loaders
-    // whose hasextradata is 0.
+    // whose extradata_count is 0.
     std::vector<std::vector<ExtraChunk>> extradata;
     std::uint64_t               extradata_start = 0;  // file offset of the stream
 

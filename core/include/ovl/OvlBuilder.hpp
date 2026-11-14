@@ -87,7 +87,7 @@ public:
         std::optional<Loc>           data;        // nullopt: 0, not relocated
         std::string                  symbol;      // "" : no symbol pointer
         std::vector<Bytes>           extra_chunks;
-        std::uint16_t                extra_high = 0;  // v5 high half of hasextradata
+        std::uint16_t                extra_high = 0;  // LoadReference +0xA side_stream (high half of the old hasextradata)
         std::vector<V5ExtraInfo>     v5_extra;
     };
     std::uint32_t add_loader_ref(OvlSide side, LoaderRefSpec spec);

@@ -196,7 +196,9 @@ void register_items(Registry& r) {
         f(0x1C, "description", K::Ref), // txt
         f(0x20, "unk_20", K::F32), f(0x24, "unk_24", K::F32),  // adults ~0.97/0.99, cubs ~0.5/0.45
         f(0x28, "droppings_type"),      // adults 1, cubs 0. Mac FUN_1002fee7e: Litter type 4 if 1, 5 if 2, else 3
-        f(0x2C, "unk_2C"),              // adults 1, cubs 5
+        f(0x2C, "crate"),               // adults 1..3, cubs 5: transport crate model "Crate%02d" from
+                                        // WildAnimals\Crates\Crates (Mac getter FUN_100761928, readers
+                                        // FUN_1002df33e, FUN_10059e5f0; 0 -> "Crate04")
         f(0x30, "icon", K::Ref),        // gsi
         f(0x34, "unk_34", K::F32), f(0x38, "unk_38", K::F32),  // equal pairs, adults > cubs
         f(0x3C, "unk_3C", K::F32), f(0x40, "unk_40", K::F32), f(0x44, "unk_44", K::F32), f(0x48, "unk_48", K::F32),
