@@ -96,7 +96,8 @@ void register_items(Registry& r) {
         f(0x74, "billboard_texture", K::Ref),  // ftx of a billboard item
         f(0x78, "billboard_scale_x", K::F32),
         f(0x7C, "billboard_scale_y", K::F32),
-        f(0x80, "unk_80"),              // 0, 16 inflatables + swimsuits, 32 sunglasses
+        f(0x80, "variant_count"),       // 0, 16 inflatables + swimsuits, 32 sunglasses. Mac FUN_1006576c8
+                                        // draws a random allowed index in [0, n) into +300 of the new item
         f(0x84, "male_morph_body", K::Str),   // Soaked! wearables, "" otherwise
         f(0x88, "male_morph_legs", K::Str),
         f(0x8C, "female_morph_body", K::Str),
@@ -181,7 +182,8 @@ void register_items(Registry& r) {
         f(0x0C, "pitch_min", K::F32), f(0x10, "pitch_max", K::F32),     // random pitch factor
         f(0x14, "volume_min", K::F32), f(0x18, "volume_max", K::F32),   // random volume
         f(0x1C, "distance_min", K::F32), f(0x20, "distance_max", K::F32), // < 0: engine default
-        f(0x24, "unk_24"),              // 0; passed to the sound-instance constructor
+        f(0x24, "sound_group"),         // 0..4 (0 everywhere): RCT3Sound +0x30, picks one of the 5 global
+                                        // sound lists at Mac 0x100e91c40 (FUN_10040139c / FUN_100401fe4)
         f(0x28, "looping"),             // 1: looping sound object, 0: one-shot
     });
     const Struct& was_variant = r.make("WildAnimalVariant", 0x58, {
@@ -189,14 +191,17 @@ void register_items(Registry& r) {
         f(0x04, "animations", K::Ref),  // wad
         f(0x08, "size_x", K::F32), f(0x0C, "size_y", K::F32), f(0x10, "size_z", K::F32),
         f(0x14, "unk_14"),              // 33000..60000, cubs larger than adults
-        f(0x18, "unk_18", K::F32),
+        f(0x18, "unk_18", K::F32),      // 0.55 grizzly; Mac FUN_100761608 -> WildAnimalIdealValueEnumerator
+                                        // (FUN_10072eb36: (v + 0.5) * 100), FUN_10029be22 (v * 0.067), FUN_1007748f4 (v * 30)
         f(0x1C, "description", K::Ref), // txt
         f(0x20, "unk_20", K::F32), f(0x24, "unk_24", K::F32),  // adults ~0.97/0.99, cubs ~0.5/0.45
-        f(0x28, "unk_28"), f(0x2C, "unk_2C"),                   // adults 1/1, cubs 0/5
+        f(0x28, "droppings_type"),      // adults 1, cubs 0. Mac FUN_1002fee7e: Litter type 4 if 1, 5 if 2, else 3
+        f(0x2C, "unk_2C"),              // adults 1, cubs 5
         f(0x30, "icon", K::Ref),        // gsi
         f(0x34, "unk_34", K::F32), f(0x38, "unk_38", K::F32),  // equal pairs, adults > cubs
         f(0x3C, "unk_3C", K::F32), f(0x40, "unk_40", K::F32), f(0x44, "unk_44", K::F32), f(0x48, "unk_48", K::F32),
-        f(0x4C, "unk_4C"),              // 0..3
+        f(0x4C, "danger_level"),        // 0..3 (grizzly 3). Mac FleeFromAnimalsFunctor FUN_1005fa1e4: >= 2 makes
+                                        // guests flee within {10, -1, 20, 30}[level] m (table 0x100c64710)
         f(0x50, "sound_count"),
         sub(0x54, "sounds", K::Array, was_sound, Count::of("sound_count")),
     });

@@ -352,7 +352,8 @@ slot (resolved by symbol), `+0x30 u32 0x20001` (`0x10001` on some),
 The stream starts right after the relocation table — after one extra `u32`
 on v4 files and on v5 files whose header subversion is 1 — and holds, for
 every loader reference in on-disk order, `hasextradata` records of
-`{u32 size, bytes}` (on v5 the count is the low 16 bits of that field). The
+`{u32 size, bytes}` (the count is the low 16 bits of that field; the high
+16 bits are a side-stream id, §21.1). The
 parser records each record's file position and size in
 `OvlData::extradata[loader_reference_index]`; `--dump` lists them. Besides
 textures, `txt` loaders of `Main` own two records each.
@@ -1980,8 +1981,9 @@ tag and reports, per tag, objects with issues and the fields still named
 
 All 27 tags pass on every object of the Mac Complete Edition (12 819
 objects). `unk_*` names are left only on values for which no reader was
-found in the Mac game (`decompile/ghidra/decompiled.c`); each is listed in
-its section with its values. Field names come from the game's consumers
+found in the Mac game (`decompile/ghidra/decompiled.c`), or whose reader is
+known but not its meaning (then named in the notes); each is listed in its
+section with its values. Field names come from the game's consumers
 first, libOVLng (`include/*.h`, `Manager*.cpp`) and rerct3 second, value
 statistics last (`ovl_survey <Assets> <tag…>` prints, per struct word, how
 often it is a pointer, a reference, zero, a float, and its common values).
@@ -1989,6 +1991,19 @@ often it is a pointer, a reference, zero, a float, and its common values).
 The Mac build is 64-bit but keeps the 32-bit on-disk structs: each pointer
 slot is a 32-bit handle passed through `FUN_1001f2550`, so the offsets its
 consumers read are file offsets.
+
+Two header words of the symbol and loader-reference tables (chunk 2,
+`core/include/ovl/OvlTypes.hpp`) are really two `u16` each, as the Mac
+loader reads them (`decompile/ovl/README.md`, "Symboles et résolution"):
+
+| Record | Field (u32 here) | +8 u16 | +0xA u16 |
+|---|---|---|---|
+| `SymbolStruct` (16 B v4/v5, 12 B v1) | `ispointer` | `a`, role open (1 in the `gui/` text files) | side-stream id, `0xFFFF` = none |
+| `LoadReference` (20 B) | `hasextradata` | number of extra-data blocks (§4.1.1) | side-stream id |
+
+The parser still reads each as one `u32` and takes the extra-data count
+from its low half (the `+8` word); `LoadReference +0x10`
+(`symbolstoresolve`) is a counter the game decrements as references resolve.
 
 ### 21.2 Paths, queues, pools, changing rooms, enclosures
 
@@ -2175,7 +2190,7 @@ stride is 156 + 4·n. Source: libOVLng `carrieditems.h` / `ManagerCID.cpp`. The 
 | 0x74 | Ref ftx | billboard_texture | null unless billboard |
 | 0x78 | f32 | billboard_scale_x | |
 | 0x7C | f32 | billboard_scale_y | |
-| 0x80 | u32 | unk_80 | 0. 16 inflatables + swimsuits, 32 sunglasses (libOVLng unk33). No reader found |
+| 0x80 | u32 | variant_count | 0. 16 inflatables + swimsuits, 32 sunglasses (libOVLng unk33). Mac FUN_1006576c8 draws a random allowed index in [0, n) and stores it at +300 of the created item |
 | 0x84..0x90 | char* ×4 | male_morph_body, male_morph_legs, female_morph_body, female_morph_legs | Soaked! wearables, "" otherwise |
 | 0x94 | u32 | unk_94 | 0. 1 for SwimSuitV1 (libOVLng unk38) |
 | 0x98 | char* | texture_option | "Inflatable", "DefaultFlexiColours", "SwimSuitV1/2", "" |
@@ -2293,30 +2308,34 @@ Variant (0x58 B):
 | 0x04 | Ref wad | animations | |
 | 0x08, 0x0C, 0x10 | f32 | size_x, size_y, size_z | full extents. Also summed for the visual LOD (Mac FUN_1002fc894) |
 | 0x14 | u32 | unk_14 | 33000 … 60000, cubs above adults |
-| 0x18 | f32 | unk_18 | 0.55 … 0.9 |
+| 0x18 | f32 | unk_18 | 0.55 … 0.9 (grizzly 0.55). Read by Mac FUN_100761608, which picks the variant from animal+300 (0 male, 1 female, 2 baby male, else baby female); used by WildAnimalIdealValueEnumerator (FUN_10072eb36: (v + 0.5) × 100, × 1.5 if animal+0x19C = 0), FUN_10029be22 (v × 0.067), FUN_1007748f4 (v × 30). Role still to name |
 | 0x1C | Ref txt | description | |
 | 0x20, 0x24 | f32 | unk_20, unk_24 | adults about 1, cubs about 0.5 |
-| 0x28, 0x2C | u32 | unk_28, unk_2C | adults 1/1 … 1/3, cubs 0/5 |
+| 0x28 | u32 | droppings_type | adults 1, cubs 0. `WAS_Decision` FUN_1004a870a → FUN_1002fee7e → FUN_1003415b4 creates a `Litter` of type 4 if 1, 5 if 2, 3 otherwise |
+| 0x2C | u32 | unk_2C | adults 1 … 3, cubs 5 |
 | 0x30 | Ref gsi | icon | |
 | 0x34, 0x38 | f32 | unk_34, unk_38 | always equal. Adults above cubs (lion 3.0 / 1.47) |
 | 0x3C..0x48 | f32 ×4 | unk_3C..unk_48 | mostly 0. Bears 0.61 ×2 |
-| 0x4C | u32 | unk_4C | 0..3 |
+| 0x4C | u32 | danger_level | 0..3 (grizzly 3). `FleeFromAnimalsFunctor::operator()` Mac FUN_1005fa1e4: from 2 up, guests within table[level] metres flee; table 0x100c64710 = {10, −1, 20, 30} (read through FUN_10090f321, −1 out of range) |
 | 0x50 | u32 | sound_count | 14..19 |
 | 0x54 | → AnimalSound[n] | sounds | |
 
 AnimalSound (44 B): +0 `sound` Ref snd; +4 `event` (animation / action id: 9 eat, 12 drink, 15 sleep …);
 +8 `start_time` f32 (stored on the one-shot when > 0); +0x0C/+0x10 `pitch_min/max` (random factor, scales rate and
-length); +0x14/+0x18 `volume_min/max`; +0x1C/+0x20 `distance_min/max` (< 0 = engine default); +0x24 `unk_24`
-(0 everywhere, passed to the sound-instance constructor); +0x28 `looping` (1 looping object, 0 one-shot).
+length); +0x14/+0x18 `volume_min/max`; +0x1C/+0x20 `distance_min/max` (< 0 = engine default); +0x24 `sound_group`
+(0..4, 0 everywhere: stored at RCT3Sound +0x30 by FUN_1002fc092 → FUN_10040139c; selects one of the 5 global
+sound lists at 0x100e91c40, 48 B each, walked by FUN_100401fe4); +0x28 `looping` (1 looping object, 0 one-shot).
 
 Genetics (24 B): `hunger`, `peep_enjoyment`, `social`, `water_body_requirement`, `adolescence_period`, `active` (u32).
 Stats (36 B): `prey_count`, `prey` (→ char*[n] species names), `breeding_happiness_req`, `breeding_space_req`,
 `vertical_step_reach` f32, `diet_type` (0 meat, 1 hay, 2 foliage), `months_between_births`, `babies_pre_pregnancy_av`,
 `gestation_period`.
 
-The variant `unk_*` words have no reader: the only code that holds a variant pointer is WildAnimalVisual (+0xD8).
-It reads +0x00, +0x04, +0x08..+0x10, +0x50 and +0x54 only. The AI side never selects a variant through the species
-pointer (Mac FUN_1005539aa returns it; its 39 callers read +0x2C, +0x30, +0x34, +0x38 and +0x3C only).
+Static reading found no reader for the variant words: WildAnimalVisual (+0xD8) reads +0x00, +0x04, +0x08..+0x10,
++0x50 and +0x54 only, and the callers of Mac FUN_1005539aa read species fields only. The variant is reached another
+way: a page-protection watch of the running game (RunDownZoo, `decompile/ovl/TYPES.md` §3) caught the readers of
++0x18, +0x28 and +0x4C above. The other `unk_*` words (+0x14, +0x20, +0x24, +0x2C, +0x34..+0x48) were not read
+during 150 s of that zoo.
 
 #### `ent` — Entertainer = EntertainerDesc (14 objects, 14 pairs)
 
@@ -2451,8 +2470,8 @@ animal+0xD8), locomotion `FUN_1002ff6dc`, `FUN_100333a1c` (walk/run blend),
 | 0x0C | ptr | anims_offset | always points at +0x38 of the struct itself (JSON: 0x38) |
 | 0x10 | f32* | anim_durations | per anim; the anim clock wraps on it (`floorf(t / d)`), = modelanim duration |
 | 0x14 | f32* | anim_speeds | per anim, m/s: position += dir · speed · dt (`FUN_1002ff6dc`); [0] walk, [1] walk sick, [2] run; 0 for in-place anims |
-| 0x18 | f32 | unk_18 | 0.12–1.74, grows with body size; no reader found |
-| 0x1C | u32 | unk_1C | 0, 1 or 2 (2: apes, bears, pandas; 1: mandrills); no reader found |
+| 0x18 | f32 | unk_18 | 0.12–1.74, grows with body size. Read by Mac FUN_10036809a together with `scratch_style` (stored before a call to FUN_1002f4d00); role still to name |
+| 0x1C | u32 | scratch_style | 0, 1 or 2 (2: apes, bears, pandas; 1: mandrills; 0 ×23). `WAS_Scratch` Mac FUN_10036759e and FUN_10036809a: index into tables 0x100c4809c {−3, 3, 2} and 0x100c480a8 {−2, 2, 2}, and branch choice (< 2: duration at +0xC …) |
 | 0x20 | f32 | unk_20 | 0.16–2.82, body length-like; no reader found |
 | 0x24 | f32 | unk_24 | always k/30 (0.4–0.9 s): a time in frames/30; no reader found |
 | 0x28 | f32 | run_blend_in_speed | when switching to anim 2 (run): blend = (v − speed[cur]) / (speed[run] − speed[cur]); < 0 disables. Overwritten at runtime by `FUN_1006c1814` |

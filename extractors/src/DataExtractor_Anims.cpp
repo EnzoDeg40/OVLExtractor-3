@@ -384,8 +384,8 @@ void register_anims(Registry& r) {
             custom(0x0C, "anims_offset", 4, wad_self),
             arr(0x10, "anim_durations", K::Scalars, Count::of("anim_count"), K::F32),
             arr(0x14, "anim_speeds", K::Scalars, Count::of("anim_count"), K::F32),
-            f(0x18, "unk_18", K::F32),
-            f(0x1C, "unk_1C"),
+            f(0x18, "unk_18", K::F32),      // read with scratch_style by Mac FUN_10036809a (stored before FUN_1002f4d00)
+            f(0x1C, "scratch_style"),       // 0/1/2: WAS_Scratch FUN_10036759e, index into {-3, 3, 2} / {-2, 2, 2}
             f(0x20, "unk_20", K::F32),
             f(0x24, "unk_24", K::F32),
             f(0x28, "run_blend_in_speed", K::F32),
