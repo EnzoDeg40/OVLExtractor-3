@@ -377,6 +377,7 @@ bool process_mesh(const OvlParser& parser,
         std::string ftx_symbol;       // original-case full symbol, may be empty
         std::string txs_name;         // raw txs symbol (drives alpha/blend)
         std::string tga_name;         // sanitized basename + ".tga", may be empty
+        std::string source_lc;        // the symbol found in the index (lower case)
         bool        resolved = false; // true iff index hit
     };
     std::map<std::string, MtlSlot> mtl_slots;  // keyed by (ftx__txs) material name
@@ -387,10 +388,21 @@ bool process_mesh(const OvlParser& parser,
         slot.ftx_symbol = m.ftx_symbol;
         slot.txs_name   = m.txs_name;
         if (ctx.texture_index && !m.ftx_symbol.empty()) {
-            auto lc = to_lower(m.ftx_symbol);
-            if (const auto* e = ctx.texture_index->lookup(lc)) {
-                slot.resolved = true;
-                slot.tga_name = sanitize(strip_tag(e->symbol)) + ".tga";
+            // The texture the engine binds instead (skycol → SkyColour:tex),
+            // then, as SceneryExtractor does, `X:ftx` read as `X:tex` when
+            // only that exists (the sky's clouds / stars / milkyway).
+            std::vector<std::string> tries{to_lower(engine_bound_texture(m.ftx_symbol))};
+            const std::string ftx = ":ftx";
+            const std::string& t0 = tries[0];
+            if (t0.size() > ftx.size() && t0.compare(t0.size() - ftx.size(), ftx.size(), ftx) == 0)
+                tries.push_back(t0.substr(0, t0.size() - ftx.size()) + ":tex");
+            for (const auto& lc : tries) {
+                if (const auto* e = ctx.texture_index->lookup(lc)) {
+                    slot.resolved = true;
+                    slot.source_lc = lc;
+                    slot.tga_name = sanitize(strip_tag(e->symbol)) + ".tga";
+                    break;
+                }
             }
         }
         mtl_slots.emplace(m.mtl_name, std::move(slot));
@@ -404,7 +416,7 @@ bool process_mesh(const OvlParser& parser,
     if (ctx.auto_extract_textures && ctx.texture_index) {
         for (auto& [mtl_name, slot] : mtl_slots) {
             if (!slot.resolved) continue;
-            auto lc = to_lower(slot.ftx_symbol);
+            const auto& lc = slot.source_lc;
             if (!auto_tex.done_symbols_lc.insert(lc).second) continue;
             const auto* e = ctx.texture_index->lookup(lc);
             if (!e) continue;
@@ -445,6 +457,8 @@ bool process_mesh(const OvlParser& parser,
         if (unused)   // SIOpaqueChrome / SIWater / SIFillZ: a placeholder name
             mtl << "# unused: " << slot.ftx_symbol << " (the txs style never samples it"
                 << (*style->env_map ? std::string(", it draws ") + style->env_map : std::string()) << ")\n";
+        else if (slot.resolved && slot.source_lc != to_lower(slot.ftx_symbol))
+            mtl << "# texture_from: " << slot.source_lc << "\n";
         else if (!slot.resolved && !slot.ftx_symbol.empty())
             mtl << "# unresolved: " << slot.ftx_symbol
                 << " (not in texture index)\n";
@@ -463,7 +477,11 @@ bool process_mesh(const OvlParser& parser,
             // <tex>.tga is opaque; <tex>_rgba.tga carries the FTX alpha plane
             // (docs §3.5) and is what alpha-tested / blended materials sample.
             if (cls == TxsClass::Cutout || cls == TxsClass::Blend) {
-                std::string rgba = slot.tga_name.substr(0, slot.tga_name.size() - 4) + "_rgba.tga";
+                // A `tex` is written with its alpha in the .tga itself.
+                const bool is_tex = slot.source_lc.size() > 4 &&
+                                    slot.source_lc.compare(slot.source_lc.size() - 4, 4, ":tex") == 0;
+                std::string rgba = is_tex ? slot.tga_name
+                                          : slot.tga_name.substr(0, slot.tga_name.size() - 4) + "_rgba.tga";
                 mtl << "map_Kd " << rgba << "\n"
                     << "map_d " << rgba << "\n";
             } else {

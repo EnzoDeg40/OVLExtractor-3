@@ -66,6 +66,10 @@ TxsTextureUse txs_texture_use(const TxsStyle* s);
 // m.specular_image / m.emissive_image from txs_texture_use().
 void apply_txs_style(const TxsStyle* s, bool tex_alpha, gltf::Material& m);
 
+// The texture the engine binds by code in place of the one a mesh names
+// ("Skycol:ftx" → "SkyColour:tex"), or `ftx` itself.
+std::string engine_bound_texture(const std::string& ftx);
+
 // A JSON object describing the style for a material's extras ("" for none).
 std::string txs_style_extras(const TxsStyle* s);
 

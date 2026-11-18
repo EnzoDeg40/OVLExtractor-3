@@ -523,7 +523,7 @@ private:
         const TxsStyle* style = txs.empty() ? find_txs_style("SIOpaque") : find_txs_style(txs);
         TxsTextureUse use = txs_texture_use(style);
         // The image the game binds instead of the one the mesh names.
-        std::string source = engine_texture(ftx);
+        std::string source = engine_bound_texture(ftx);
         const bool unused = !ftx.empty() && !use.base;   // Chrome / Water / FillZ ignore it
         const DecodedTex* t = ftx.empty() || unused ? nullptr : &tex_.texture(source);
         const bool tex_alpha = t && t->ok && t->has_alpha;
@@ -558,18 +558,6 @@ private:
                                  "\",\"texture_source\":" +
                                  jstr(t && t->ok ? t->source : std::string()) + "}");
         return id;
-    }
-
-    // Textures the engine binds by code in place of the one the mesh names.
-    // SkySphere's "skycol" is in no OVL: the sky (decompiled FUN_1005224d6)
-    // loads SkySphere:shs with SkyColour:tex of the same pair, the
-    // time-of-day gradient, and draws one with the other.
-    static std::string engine_texture(const std::string& ftx) {
-        static const std::map<std::string, std::string> kBound = {
-            {"skycol:ftx", "SkyColour:tex"},
-        };
-        auto it = kBound.find(lower(ftx));
-        return it == kBound.end() ? ftx : it->second;
     }
 
     gltf::Scene                 sc_;

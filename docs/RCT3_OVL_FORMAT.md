@@ -1106,7 +1106,7 @@ the game does with each:
 | `chrome` (91), `fakeglass` (9), `fakeglass2sided` (6), `mirrorchrome`, `two`, `handlebars` | `SIOpaqueChrome` | the style samples `ChromeEnvMap` (EnvMapChrome:tex), never the ftx: placeholder name. Mirror metal, `texture_unused` |
 | `siwater` (17) | `SIWater` | the style samples the sky cubemap, never the ftx: transmission water, `texture_unused` |
 | `watermask` (15), `watemask` (1) | `SIFillZ` | depth only, no colour: invisible material, `texture_unused` |
-| `skycol` (SkySphere) | `SIOpaque` | the sky (`FUN_1005224d6`) loads `SkySphere:shs` with `SkyColour:tex` of the same pair (the time-of-day gradient) and draws one with the other: `texture_from` SkyColour:tex, embedded |
+| `skycol` (SkySphere) | `SIOpaque` | the sky (`FUN_1005224d6`) loads `SkySphere:shs` with `SkyColour:tex` of the same pair (the time-of-day gradient) and draws one with the other: `texture_from` SkyColour:tex, embedded (`engine_bound_texture`, shared by the glb and the `.mtl`; the `.mtl` also reads `X:ftx` as `X:tex` when only that exists, as the glb path does, and says so in `# texture_from:`) |
 | `station` (LaunchStation, Track59), `lim_hi` (Track33 halfloopmedium), `5default` (RhinoShelter proxy), `lightsphere` (Lights) | `SIOpaque`, `SIOpaqueReflection` | sampled, and defined nowhere — not in an OVL, not in the code (`strings`), not among the render targets. A dangling reference of the game's data; the engine's validation (`FUN_1004fd05c`) reports such an svd as « Unresolved FlexiTexture ». Exported untextured grey; `site/complete.py` lists them as « référence morte » |
 
 `nullbmp.common.ovl` holds the engine's 64×64 « missing bitmap » (`nullbmp:ftx`,

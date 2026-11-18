@@ -134,6 +134,14 @@ void apply_txs_style(const TxsStyle* s, bool tex_alpha, gltf::Material& m) {
     }
 }
 
+// SkySphere's "skycol" is in no OVL: the sky (decompiled FUN_1005224d6)
+// loads SkySphere:shs with SkyColour:tex of the same pair, the time-of-day
+// gradient, and draws one with the other.
+std::string engine_bound_texture(const std::string& ftx) {
+    if (iequal("skycol:ftx", ftx)) return "SkyColour:tex";
+    return ftx;
+}
+
 std::string txs_style_extras(const TxsStyle* s) {
     if (!s) return "";
     std::ostringstream o;
