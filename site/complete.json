@@ -1,5 +1,5 @@
 {
- "output": "/private/tmp/claude-501/-Users-enzo-dev-rct3/d549886a-eca5-4ee7-a91d-2d2605c6a9e1/scratchpad/all",
+ "output": "/private/tmp/claude-501/-Users-enzo-dev-rct3/10bd1de5-d371-44a0-86ac-34f77c4533c2/scratchpad/all",
  "tags": {
   "anr": {
    "n": 96,
@@ -37,29 +37,9 @@
   },
   "bsh": {
    "n": 2217,
-   "ok": 2207,
+   "ok": 2208,
    "rule": ".obj avec tous les sommets, triangles, sous-maillages ; texture de chaque sous-maillage dans le .mtl",
    "issues": [
-    {
-     "k": "engine",
-     "label": "texture du moteur (dans aucun OVL, pas un manque)",
-     "n": 100,
-     "ex": [
-      "Cars/CoasterCars/Dingy/Dingy/Dingy (watermask:ftx)",
-      "Cars/CoasterCars/Dingy/Dingy/DingyLOD (watermask:ftx)",
-      "Cars/CoasterCars/Dingy/Dingy/DingyLOD2 (watermask:ftx)",
-      "Cars/CoasterCars/PenguinBobSleigh/PenguinBobSleigh/PenguinBobLowLod (Penguin2:ftx)",
-      "Cars/CoasterCars/WaterCoaster/WaterCoaster/WaterCoasterHLOD (watermask:ftx)",
-      "Cars/CoasterCars/WaterCoaster/WaterCoaster/WaterCoasterMLOD (watermask:ftx)",
-      "Cars/CoasterCars/WaterCoaster/WaterCoaster/WaterCoasterLLOD (watermask:ftx)",
-      "Cars/TrackedRideCars/BumperBoats/BumperBoats/BumperBoat (watermask:ftx)",
-      "Cars/TrackedRideCars/BumperBoats/BumperBoats/BumperBoatLOD1 (watermask:ftx)",
-      "Cars/TrackedRideCars/BumperBoats/BumperBoats/BumperBoatLOD2 (watermask:ftx)",
-      "Cars/TrackedRideCars/Canoe/Canoe/CanoeHigh (watermask:ftx)",
-      "Cars/TrackedRideCars/Canoe/Canoe/CanoeMed (watermask:ftx)"
-     ],
-     "soft": true
-    },
     {
      "k": "empty",
      "label": "maillage vide dans l’OVL (rien à extraire)",
@@ -77,6 +57,25 @@
       "Cars/TrackedRideCars/Chair/Chair/ChairLiftCar_LOBogey",
       "Cars/TrackedRideCars/ProBowlRubberRing/ProBowlRubberRing/probowlbogie",
       "Cars/TrackedRideCars/RaftSlide/RaftSlide/raftslideBogie"
+     ],
+     "soft": true
+    },
+    {
+     "k": "engine",
+     "label": "texture dans aucun OVL ni faite par le moteur (référence morte du jeu, pas un manque)",
+     "n": 11,
+     "ex": [
+      "Cars/CoasterCars/PenguinBobSleigh/PenguinBobSleigh/PenguinBobLowLod (Penguin2:ftx)",
+      "Cars/TrackedRideCars/Jeep/Jeep/JeepMLOD (multi:ftx)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_HI (UseAdTexture:ftx)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_ME (UseAdTexture:ftx)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_LO (UseAdTexture:ftx)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02hlod (UseAdTexture:ftx)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02mlod (UseAdTexture:ftx)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02llod (UseAdTexture:ftx)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03hlod (UseAdTexture:ftx)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03mlod (UseAdTexture:ftx)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03llod (UseAdTexture:ftx)"
      ],
      "soft": true
     },
@@ -111,15 +110,6 @@
       "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03hlod (5 sur 6)",
       "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03mlod (5 sur 6)",
       "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03llod (3 sur 4)"
-     ],
-     "soft": false
-    },
-    {
-     "k": "texture",
-     "label": "texture introuvable",
-     "n": 1,
-     "ex": [
-      "Cars/TrackedRideCars/LargeRiverRaft/LargeRiverRaft/LargeRiverRaft_Hlod (shiny:ftx)"
      ],
      "soft": false
     }
@@ -240,13 +230,13 @@
   },
   "ftx": {
    "n": 1597,
-   "ok": 1450,
+   "ok": 1430,
    "rule": ".tga à la taille de l’en-tête, _rgba si alpha, _fNN par image, .json",
    "issues": [
     {
      "k": "sidecar",
      "label": "sidecar .json différent de l’en-tête",
-     "n": 147,
+     "n": 167,
      "ex": [
       "Cars/CoasterCars/Alpine/Alpine/Alpine",
       "Cars/CoasterCars/BarrelCar/BarrelCar/BarrelCar",
@@ -538,26 +528,6 @@
    "rule": ".obj avec tous les sommets, triangles, sous-maillages ; texture de chaque sous-maillage dans le .mtl",
    "issues": [
     {
-     "k": "engine",
-     "label": "texture du moteur (dans aucun OVL, pas un manque)",
-     "n": 307,
-     "ex": [
-      "Enclosures/Shelters/CattleShelter/CattleShelter_data/Proxy (5default:ftx)",
-      "Enclosures/Shelters/RhinoShelter/RhinoShelter_data/Proxy (5default:ftx)",
-      "Lights/Lights/Lightsphere (Lightsphere:ftx)",
-      "Path/Asphalt/Asphalt_Slope/Asphalt_Slope (chrome:ftx)",
-      "Path/Asphalt/Asphalt_Slope/Asphalt_Slope_Med (chrome:ftx)",
-      "Path/Asphalt/Asphalt_Slope_Straight/Asphalt_Slope_Straight (chrome:ftx)",
-      "Path/Asphalt/Asphalt_Slope_Straight/Asphalt_Slope_Straight_Med (chrome:ftx)",
-      "Path/Asphalt/Asphalt_Slope_Straight_left/Asphalt_Slope_Straight_left (chrome:ftx)",
-      "Path/Asphalt/Asphalt_Slope_Straight_left/Asphalt_Slope_Straight_left_Med (chrome:ftx)",
-      "Path/Asphalt/Asphalt_Slope_Straight_Right/Asphalt_Slope_Straight_Right (chrome:ftx)",
-      "Path/Asphalt/Asphalt_Slope_Straight_Right/Asphalt_Slope_Straight_Right_Med (chrome:ftx)",
-      "Path/Asphalt/Asphalt_Straight_A/Asphalt_Straight_A (chrome:ftx)"
-     ],
-     "soft": true
-    },
-    {
      "k": "empty",
      "label": "maillage vide dans l’OVL (rien à extraire)",
      "n": 108,
@@ -574,6 +544,26 @@
       "tracks/coasters/Track34/45medslope2tiltleftjoined_r_data/45medslope2tiltleftjoined_r_ME",
       "tracks/coasters/Track34/45medslope2tiltrightjoined_r_data/45medslope2tiltrightjoined_r_ME",
       "tracks/coasters/Track34/45medslopechainjoined_r_data/45medslopechainjoined_r_ME"
+     ],
+     "soft": true
+    },
+    {
+     "k": "engine",
+     "label": "texture dans aucun OVL ni faite par le moteur (référence morte du jeu, pas un manque)",
+     "n": 49,
+     "ex": [
+      "Enclosures/Shelters/CattleShelter/CattleShelter_data/Proxy (5default:ftx)",
+      "Enclosures/Shelters/RhinoShelter/RhinoShelter_data/Proxy (5default:ftx)",
+      "Lights/Lights/Lightsphere (Lightsphere:ftx)",
+      "Sky/Sky/SkySphere (Skycol:ftx)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_HI (UseAdTexture:ftx)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_ME (UseAdTexture:ftx)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_LO (UseAdTexture:ftx)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_HI (UseAdTexture:ftx)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_ME (UseAdTexture:ftx)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_LO (UseAdTexture:ftx)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_HI (UseAdTexture:ftx)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_ME (UseAdTexture:ftx)"
      ],
      "soft": true
     },
@@ -687,68 +677,90 @@
   },
   "svd": {
    "n": 6352,
-   "ok": 6143,
+   "ok": 6352,
    "rule": ".glb : textures, images, animations ban",
    "issues": [
     {
-     "k": "engine",
-     "label": "texture du moteur (dans aucun OVL, pas un manque)",
-     "n": 145,
+     "k": "void",
+     "label": "visuel vide (shs à 0 sommet ni os : pièces *joined_r de Track34, bogies, proxy invisible)",
+     "n": 111,
      "ex": [
-      "Cars/CoasterCars/Dingy/Dingy/Dingy.glb (watermask:ftx)",
-      "Cars/CoasterCars/WaterCoaster/WaterCoaster/WaterCoaster.glb (watermask:ftx)",
-      "Cars/TrackedRideCars/BumperBoats/BumperBoats/BumperBoats.glb (watermask:ftx)",
-      "Cars/TrackedRideCars/Canoe/Canoe/Canoe.glb (watermask:ftx)",
-      "Cars/TrackedRideCars/CrocLog/CrocLog/CrocLog.glb (watermask:ftx)",
-      "Cars/TrackedRideCars/GoldPanningRapids/GoldPanningRapids/GoldPanningRapids.glb (watemask:ftx)",
-      "Cars/TrackedRideCars/LogFlume/LogFlume/LogFlume.glb (watermask:ftx)",
-      "Cars/TrackedRideCars/OrcaWhale/OrcaWhale/OrcaWhale.glb (watermask:ftx)",
-      "Cars/TrackedRideCars/ProBowlRubberRing/ProBowlRubberRing/probowlrubberring.glb (watermask:ftx)",
-      "Cars/TrackedRideCars/RaftSlide/RaftSlide/raftslide.glb (watermask:ftx)",
-      "Cars/TrackedRideCars/RapidRiver/RapidRiver/RapidRiver.glb (watermask:ftx)",
-      "Cars/TrackedRideCars/RaptorRider/RaptorRider/RaptorRider.glb (handlebars:ftx)"
+      "Cars/CoasterCars/PenguinBobSleigh/PenguinBobSleigh/Bogey.glb",
+      "Cars/TrackedRideCars/BodySlide/BodySlide/BodySlideBogy.glb",
+      "Cars/TrackedRideCars/MasterBlaster/MasterBlaster/MasterBlasterBogy.glb",
+      "Cars/TrackedRideCars/MatSlide/MatSlide/MatSlideBogy.glb",
+      "Enclosures/Shelters/invisibleproxy/invisibleproxy.glb",
+      "Style/Vanilla/TerrainSurfaces/CapObjects/Cap_1x1/Cap_1x1.glb",
+      "Style/Vanilla/TerrainSurfaces/CapObjects/Cap_1x1Block/Cap_1x1Block.glb",
+      "Style/Vanilla/TerrainSurfaces/CapObjects/Cap_1x1Block2/Cap_1x1Block2.glb",
+      "Style/Vanilla/TerrainSurfaces/CapObjects/Cap_3x3/Cap_3x3.glb",
+      "Style/Vanilla/TerrainSurfaces/CapObjects/Cap_3x3Block/Cap_3x3Block.glb",
+      "Style/Vanilla/TerrainSurfaces/CapObjects/Cap_3x3Block2/Cap_3x3Block2.glb",
+      "tracks/coasters/Track34/45medslope2steepslopejoined_r_data/45medslope2steepslopejoined_r.glb"
      ],
      "soft": true
     },
     {
-     "k": "missing",
-     "label": "aucun .glb écrit",
-     "n": 127,
+     "k": "billboard",
+     "label": "billboard seul (quad texturé tourné vers la caméra, LOD type 4)",
+     "n": 62,
      "ex": [
-      "Cars/CoasterCars/Bobsleigh/Bobsleigh/bobsleighcar",
-      "Cars/CoasterCars/Dingy/Dingy/dingycar",
-      "Cars/CoasterCars/FlyingTurnsBobsleigh/FlyingTurnsBobsleigh/carpivot",
-      "Cars/CoasterCars/HyperTwister/HyperTwister/axel",
-      "Cars/CoasterCars/InvertedShuttle/InvertedShuttle/axel",
-      "Cars/CoasterCars/Marlin/Marlin/carpivot",
-      "Cars/CoasterCars/PenguinBobSleigh/PenguinBobSleigh/bogey",
-      "Cars/CoasterCars/Pipeline/Pipeline/pipelinelink",
-      "Cars/TrackedRideCars/BodySlide/BodySlide/bodyslidebogy",
-      "Cars/TrackedRideCars/Chair/Chair/chairliftcarbogey",
-      "Cars/TrackedRideCars/MasterBlaster/MasterBlaster/masterblasterbogy",
-      "Cars/TrackedRideCars/MatSlide/MatSlide/matslidebogy"
+      "Style/Themed/Adventure/Shrubs/BBAdvBush01/BBAdvBush01.glb",
+      "Style/Themed/Adventure/Shrubs/BBAdvBush02/BBAdvBush02.glb",
+      "Style/Themed/Adventure/Shrubs/BBAdvBush03/BBAdvBush03.glb",
+      "Style/Themed/Adventure/Shrubs/BBAdvBush04/BBAdvBush04.glb",
+      "Style/Themed/Adventure/Shrubs/BBAdvBush05/BBAdvBush05.glb",
+      "Style/Themed/Adventure/Shrubs/BBAdvBush06/BBAdvBush06.glb",
+      "Style/Themed/Adventure/Trees/BBPalmtree01/BBPalmtree01.glb",
+      "Style/Themed/Adventure/Trees/BBPalmtree02/BBPalmtree02.glb",
+      "Style/Themed/Adventure/Trees/BBPalmtree03/BBPalmtree03.glb",
+      "Style/Themed/Adventure/Trees/BBPalmtree04/BBPalmtree04.glb",
+      "Style/Themed/Adventure/Trees/BBPalmtree05/BBPalmtree05.glb",
+      "Style/Themed/Adventure/Trees/BBPalmtree06/BBPalmTree06.glb"
      ],
-     "soft": false
+     "soft": true
     },
     {
-     "k": "anim",
-     "label": "animations ban absentes",
-     "n": 82,
+     "k": "skeleton",
+     "label": "squelette sans géométrie (pivot / bogie / attelage de wagon : bsh à 0 sommet)",
+     "n": 11,
      "ex": [
-      "Cars/CoasterCars/AirPoweredRC/AirPoweredRC/AirPoweredRC.glb",
-      "Cars/CoasterCars/Alien/Alien/AlienWheelset2.glb",
-      "Cars/CoasterCars/Alien/Alien/AlienAxelRear.glb",
-      "Cars/CoasterCars/Alien/Alien/AlienAxel.glb",
-      "Cars/CoasterCars/Alien/Alien/AlienWheelset.glb",
-      "Cars/CoasterCars/Arrows/Arrows/ArrowsRearCar.glb",
-      "Cars/CoasterCars/ArrowsSpace/ArrowsSpace/ArrowsSpaceRearCar.glb",
-      "Cars/CoasterCars/ArrowsSpace/ArrowsSpace/SpaceAxel.glb",
-      "Cars/CoasterCars/BallCoaster/BallCoaster/Bogey.glb",
-      "Cars/CoasterCars/BallCoaster/BallCoaster/FrontCar.glb",
-      "Cars/CoasterCars/BoosterBike/BoosterBike/BoosterBikeLink.glb",
-      "Cars/CoasterCars/CrazyPumpkin/CrazyPumpkin/CrazyPumpkinBase.glb"
+      "Cars/CoasterCars/Bobsleigh/Bobsleigh/BobsleighCar.glb",
+      "Cars/CoasterCars/Dingy/Dingy/DingyCar.glb",
+      "Cars/CoasterCars/FlyingTurnsBobsleigh/FlyingTurnsBobsleigh/CarPivot.glb",
+      "Cars/CoasterCars/HyperTwister/HyperTwister/Axel.glb",
+      "Cars/CoasterCars/InvertedShuttle/InvertedShuttle/Axel.glb",
+      "Cars/CoasterCars/Marlin/Marlin/CarPivot.glb",
+      "Cars/CoasterCars/Pipeline/Pipeline/PipelineLink.glb",
+      "Cars/TrackedRideCars/Chair/Chair/ChairLiftCarBogey.glb",
+      "Cars/TrackedRideCars/ProBowlRubberRing/ProBowlRubberRing/probowlbogie.glb",
+      "Cars/TrackedRideCars/RaftSlide/RaftSlide/raftslideBogy.glb",
+      "Cars/TrackedRideCars/RingSlide/RingSlide/ringslideBogy.glb"
      ],
-     "soft": false
+     "soft": true
+    },
+    {
+     "k": "engine",
+     "label": "texture dans aucun OVL ni faite par le moteur (référence morte du jeu, pas un manque)",
+     "n": 4,
+     "ex": [
+      "tracks/coasters/Track11/LaunchStation_data/LaunchStation.glb (station:ftx)",
+      "tracks/coasters/Track33/halfloopmedium_data/halfloopmedium.glb (lim_hi:ftx)",
+      "tracks/coasters/Track33/halfloopsmall_data/halfloopsmall.glb (lim_hi:ftx)",
+      "tracks/coasters/Track59/LaunchStation_data/LaunchStation.glb (station:ftx)"
+     ],
+     "soft": true
+    },
+    {
+     "k": "unbound",
+     "label": "animations sans piste pour ces os (ou ban vide « immobile »)",
+     "n": 3,
+     "ex": [
+      "Cars/CoasterCars/DragBoatCoaster/DragBoatCoaster/DragBoatRearCar.glb (BeltOpen, BeltUpIdle, BeltClose)",
+      "Cars/TrackedRideCars/AmericanSteamTrain/AmericanSteamTrain/AmericanSteamTrainCarriage.glb (trainstatic, trainstart, trainloop, trainstop)",
+      "Cars/TrackedRideCars/AmericanSteamTrain/AmericanSteamTrain/AmericanSteamTrainTender.glb (trainstatic, trainstart, trainloop, trainstop)"
+     ],
+     "soft": true
     }
    ]
   },
@@ -938,5 +950,9 @@
    ]
   }
  },
- "errors": null
+ "errors": {
+  "batch": "",
+  "failed": 0,
+  "tags": {}
+ }
 }

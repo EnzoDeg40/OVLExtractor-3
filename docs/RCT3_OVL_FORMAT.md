@@ -747,6 +747,28 @@ animation (§8.7), i.e. what the game shows when the animation starts.
   u32 gives "bone 196866" and rejected its three detailed LODs until this was
   fixed.
 
+#### Empty shapes: vc = ic = 0
+
+A `bsh` (or `shs`) can have **vc = ic = 0 and no sub-mesh**. Reading it as
+a broken mesh ("implausible counts v=0 i=0") lost 122 svd; both are valid:
+
+- **`bsh` with a full bone table, no geometry** (11 svd, all train-car
+  parts whose body is another svd of the same OVL): `BobsleighCar` (8 bones:
+  `Scene Root`, `carfront`, `carrear`, `pivot`, four `wheel*`), `CarPivot`
+  (Marlin, FlyingTurnsBobsleigh), `DingyCar`, `Axel` (HyperTwister,
+  InvertedShuttle, 3 bones), `PipelineLink`, `ChairLiftCarBogey`, the
+  slides' `ringslideBogy` / `raftslideBogy` / `probowlbogie`. The ride uses
+  the frame and wheel / link markers (the `ric` names the svd as body or
+  moving part, §15.7) and draws the visible model through the other svd.
+  The exporter writes the skeleton (joint nodes, no mesh, no skin — glTF
+  forbids a mesh without primitives) and its animations.
+- **`shs` with nothing** (111 svd): the 99 `*joined_r` pieces of
+  `tracks/coasters/Track34` (svd flags `0x02000000`, one LOD `…_R_ME:shs`),
+  `StationMiddle` of `TrackedRides/TrackBased23` (3 empty LODs),
+  `MasterBlasterBogy`, `BodySlideBogy`, `MatSlideBogy`, PenguinBobSleigh's
+  `Bogey`, `Shelters/invisibleproxy`. Nothing to draw: the `.glb` has one
+  empty node.
+
 #### Skinning, for exporters
 
 ```
@@ -817,6 +839,31 @@ evidence that the 20-byte bone stride and the pointer chain are read correctly.
 Tracks bind to `bsh` bones **by name** (case-insensitive; an empty name is a
 valid bone name and matches). Applying them is done by the glTF exporter
 (§14).
+
+**Empty animation.** `BoneCount = 0` with `TotalTime = 0` is valid: a "no
+motion" state — `wheelidle` on the Track33 chain-lift pieces,
+`RotatingTowerCap0` / `RotatingTowerCap0CW` (the 0° position of the
+rotating tower caps), `Claw` (Characters/Pincer): 10 svd, each next to a
+moving animation of the same LOD (`wheelactive`, `Clawopen`…). They used to
+be rejected as "implausible bone count".
+
+**Animations belong to one svd of the pair.** A train-car OVL holds the
+`ban` of its car svd, not of every svd: `SkiLiftCar` lists
+`Baropen` / `BarUpidle` / `Barclose`, its `SkiLiftCarBogey` lists none; the
+`link` / `MonoLink` / tender svds of the miniature railways and monorails
+list none either. "The pair has `ban`" is therefore not a sign that an svd
+is animated; only its LODs' animation lists are (82 false "missing
+animation" reports came from that).
+
+**Animations with no bone of this skeleton.** The svd lists animations per
+LOD, and a train lists the same set on every car: the American steam
+train's `trainstatic/start/loop/stop` animate the locomotive's
+`pistonnull`, `bracket1/2` and lights, and are also listed on
+`AmericanSteamTrainCarriage` and `…Tender`, which have none of those bones
+(their wheels are turned by the ride, from the `wheel*` bones). Same for
+`DragBoatRearCar`. The game plays them and nothing moves; a glTF animation
+needs at least one channel, so the exporter records them in the scene
+extras (`unbound_animations`, §14) instead.
 
 
 ## 9. Global symbol index
@@ -1050,11 +1097,27 @@ stalls / shops / restaurants / utilities):
 
 ```
 svd  +0x00 u32 flags (0x70 on stalls)  +0x14 u32 LODCount  +0x18 ptr → ptr[LODCount] → LOD
-LOD  +0x00 u32 MeshType (0 shs, 3 bsh)   +0x04 char* LODName
+LOD  +0x00 u32 MeshType (0 shs, 3 bsh, 4 billboard)   +0x04 char* LODName
      +0x08 slot StaticShape  /  +0x10 slot BoneShape   ← symbol resolves "name:shs|bsh"
+     +0x18 slot billboard ftx   +0x1C slot billboard txs (always BillboardStandard)
+     +0x20 f32 width  +0x24 f32 height  +0x28 f32[4] texture rectangle u0, u1, v0, v1
+           (1, 1, 0, 1, 0, 1 when not a billboard)
      +0x38 f32 distance   +0x3C u32 AnimationCount   +0x44 ptr → ptr[AnimationCount] → slot
      (each slot is patched by a symbol resolve to "name:ban")
 ```
+
+**Billboard LOD (MeshType 4).** No mesh: the game draws one camera-facing
+quad, `width` wide centred on the item (its bounding box is ±`width`/2,
+rerct3 `SVDSubEntry_ExtractBBox`) and `height` tall from the ground up,
+textured with the rectangle `[u0,u1]×[v0,v1]` of the ftx. The rectangle's
+order is read from the data: `BBBush01` gives width 4.23, height 3.41,
+uv (0.0039, 0.4336, 0.0039, 0.3359) — a 0.43 × 0.33 rectangle, the same
+1.24–1.30 aspect as the quad, the top-left bush of the `Bush_Low` atlas
+(`Style/Vanilla/Shrubs/3dShrubs/BushTexture`). The layout matches
+rct3-importer's `SceneryItemVisualLOD` (`ftx_ref`, `txs_ref`, `unk7…unk12`).
+70 svd of the install have a billboard LOD, 62 of them billboard-only
+(`Style/*/Shrubs/BB*`, `trees/BB*`…), most with a stray `shs` of the same
+name in the pair that no svd uses.
 
 The mesh/animation "pointers" are 0 on disk; find the `SymbolResolve` whose
 `pointer` equals the slot's internal offset to get the referenced symbol.
@@ -1130,10 +1193,19 @@ self-contained glTF 2.0 binary per item:
 | images | ftx (§3) / tex (§4) decoded and embedded as PNG — opaque copy for opaque materials, RGBA copy (alpha plane) for MASK/BLEND |
 | skin | bsh bone table (§8.6): joints = bones, hierarchy from `parent`, TRS from `local`, IBM = inverse(`world`) |
 | animations | one per `ban` on the LOD, tracks matched by bone name; translations Z-mirrored, axis-angle → quaternion with `(-x,-y,z)` axis, hemisphere-continuous, `LINEAR` |
-| scene `extras` | `{rct3_svd, lod, lod_distance, name}` (name from the shop's `txt`, §13.4) |
+| scene `extras` | `{rct3_svd, lod, lod_distance, name, animations}` (name from the shop's `txt`, §13.4; `animations` = the LOD's ban list), plus when not empty `unbound_animations` (no track for a bone of this skeleton, §8.7), `empty_animations` (0-bone ban), `lost_animations` / `lost_lods` (in no OVL of the install), `unreadable_animations` |
+| billboard LOD (type 4, §13.4) | one quad in the XY plane facing +Z, x ∈ ±width/2, y ∈ [0, height], UVs = the LOD's rectangle, material `(ftx, BillboardStandard)` = MASK; node `extras: {billboard: true, width, height, uv}` — a viewer turns it about Y towards the camera |
+| empty `bsh` (§8.6) | joint nodes + animations, no mesh and no skin |
 
-The most detailed LOD (most triangles) goes to `<svd>.glb`; `--all-lods`
-adds `<svd>_<mesh>.glb` for the others. A `<svd>.json` manifest lists every
+The most detailed LOD (most triangles; a billboard counts 2) goes to
+`<svd>.glb`; `--all-lods` adds `<svd>_<mesh>.glb` for the others
+(`<svd>_<lod>_billboard.glb` for a billboard). A LOD mesh or a `ban` that is
+not in the pair is read from the OVL the global index names
+(`test/SceneryItemVisuals` → `test/Shapes`, `GirderSingle` →
+`Supports/GirderSingle`); one in no OVL of the install is skipped and
+recorded (`lost_*`), not counted as an error. A mesh no svd uses is written
+as `<mesh>.glb`, or `<mesh>_<tag>.glb` when an svd of the pair already took
+that name (`BBBush01:svd` + `BBBush01:shs`). A `<svd>.json` manifest lists every
 LOD (mesh, type, distance, vertex/triangle/bone counts, animations), the
 materials with their alpha mode and the OVL each texture came from, the shop
 record (`sta`/`sat`: display name, description, sold items, `sid`) and any
@@ -1146,6 +1218,19 @@ renders correctly in Blender (textures, cut-outs, readable sign text, cone
 spin on the ice-cream stall, door animations on the toilets). The only
 unresolved textures are engine-side: `chrome:ftx` / `two:ftx` (reflection
 maps) and `UseAdTexture:ftx` (advert placeholder).
+
+Whole install (Nov 2026, `-t scenery -t people -t track -v`): **7 503 / 7 503
+pairs, 0 extractor errors** (was 190 failed pairs: billboard LODs, empty
+shapes — Track34's `*joined_r` pieces, train-car pivots and bogies — and
+the `test/SceneryItemVisuals` LODs whose mesh is in `test/Shapes`; empty
+`ban` were rejected too, without being counted), and
+`site/complete.py` finds **6 352 / 6 352 svd complete**, with as soft notes
+111 empty `shs` visuals, 62 billboard-only items, 11 skeleton-only car
+parts, 3 cars whose listed animations drive none of their bones (§8.6,
+§8.7, §13.4) and the textures in no OVL (§12). `-t all -v` gives the same
+7 503 / 7 503 (`ModelExtractor` writes an empty `ban` as a `.anim.json`
+with no bone). `site/complete.py --log` lists the extractor's errors per tag
+on the site.
 
 
 

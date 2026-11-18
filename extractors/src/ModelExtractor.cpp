@@ -545,17 +545,19 @@ bool process_ban(const OvlParser& parser, OvlSide side, std::size_t lf_index,
     std::uint32_t bone_count = r.read_u32();
     std::uint32_t bones_ptr  = r.read_u32();
     float         total_time = r.read_f32();
-    if (bone_count == 0 || bone_count > 4096) {
+    // 0 bones (and total time 0) is a valid, empty "no motion" animation
+    // (wheelidle, Claw, RotatingTowerCap0; docs §8.7): written with no bone.
+    if (bone_count > 4096) {
         ctx.log("ban: " + symbol + " implausible bone count " +
                 std::to_string(bone_count));
         return false;
     }
     auto bp = parser.offset_to_position(bones_ptr);
-    if (!bp.found) {
+    if (bone_count && !bp.found) {
         ctx.log("ban: " + symbol + " bones pointer unresolved");
         return false;
     }
-    const std::string bones_ovl = parser.side(bp.currentOVL).ovlname;
+    const std::string bones_ovl = bone_count ? parser.side(bp.currentOVL).ovlname : std::string();
 
     auto read_track = [&](std::uint32_t ptr, std::uint32_t count) {
         std::vector<TXYZ> out;

@@ -337,7 +337,9 @@ The "give me the whole stall" path. For each `svd` (SceneryItemVisual) in the
 OVL pair:
 
 1. Read the LOD table (format docs §13.4): per LOD the mesh symbol
-   (`shs`/`bsh`), switch distance and `ban` animations.
+   (`shs`/`bsh`) or the billboard (texture, size, texture rectangle), the
+   switch distance and the `ban` animations. Meshes and animations missing
+   from the pair are read through the global index.
 2. Read every LOD mesh with `ShapeReader` (vertices, sub-meshes, `(ftx, txs)`
    pairs, and for `bsh` the bone table: names, parent indices, local and
    model-space bind matrices — format docs §8.6).
@@ -354,8 +356,17 @@ OVL pair:
    record — display name, description, items sold — from the `sta`/`sat`
    found in the pair or, by svd name, through the index).
 
-Meshes that no `svd` references are written standalone as `<mesh>.glb`.
-Format details of the mapping: format docs §14.
+A billboard LOD becomes a textured quad (node extras `billboard: true`); an
+empty `bsh` (train-car pivot / bogie / link, 0 vertices) a skeleton with its
+animations and no mesh; animations that drive no bone of the LOD, empty
+ones and references to resources in no OVL are listed in the scene extras.
+Meshes that no `svd` references are written standalone as `<mesh>.glb`
+(`<mesh>_<tag>.glb` if an svd took the name). Format details of the
+mapping: format docs §14.
+
+`site/complete.py` opens every `.glb` of a full extraction and reports what
+each misses; give it the `-v` batch log (`--log`) to also list the
+extractor's errors per tag on the site.
 
 ```bash
 ovlextract --types scenery --texture-index idx.json --assets-root "$ASSETS" \

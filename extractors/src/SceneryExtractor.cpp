@@ -313,6 +313,8 @@ public:
     gltf::Scene& scene() { return sc_; }
     const std::set<std::string>& unresolved() const { return unresolved_; }
     const std::vector<std::string>& material_info() const { return material_info_; }
+    const std::vector<std::string>& unbound_animations() const { return unbound_; }
+    const std::vector<std::string>& empty_animations() const { return empty_; }
 
     // Add a mesh (and, if skinned, its skeleton + the given animations) under
     // a fresh root node.
@@ -345,8 +347,14 @@ public:
             normalize_normals(p.normals);
             mesh.primitives.push_back(std::move(p));
         }
-        sc_.meshes.push_back(std::move(mesh));
-        int mesh_id = static_cast<int>(sc_.meshes.size()) - 1;
+        // No visible geometry (an empty bsh: train-car pivot / bogie / link,
+        // or only shadow parts): glTF forbids a mesh without primitives, so
+        // the file keeps the skeleton and its animations alone.
+        int mesh_id = -1;
+        if (!mesh.primitives.empty()) {
+            sc_.meshes.push_back(std::move(mesh));
+            mesh_id = static_cast<int>(sc_.meshes.size()) - 1;
+        }
 
         gltf::Node root;
         root.name = shape.symbol;
@@ -372,6 +380,10 @@ public:
             skin.joints.push_back(base + static_cast<int>(b));
             skin.inverse_bind.push_back(invert(mirror(bone.world)));
         }
+        if (mesh_id < 0) {   // nothing to skin: joints + animations only
+            for (const auto& anim : anims) add_animation(shape, base, anim);
+            return;
+        }
         sc_.skins.push_back(std::move(skin));
         gltf::Node mn;
         mn.name = shape.symbol + "_mesh";
@@ -380,6 +392,36 @@ public:
         sc_.nodes.push_back(mn);   // a root of its own: skinned mesh transforms are ignored
 
         for (const auto& anim : anims) add_animation(shape, base, anim);
+    }
+
+    // A billboard LOD (svd mesh type 4, docs §13.4): the game draws one
+    // camera-facing quad, `width` wide (centred) and `height` tall (from the
+    // ground up), textured with the LOD's ftx through BillboardStandard. glTF
+    // has no camera-facing node, so the quad is written facing +Z and the node
+    // says so in its extras (a viewer turns it about Y towards the camera).
+    void add_billboard(const VisualLod& lod) {
+        gltf::Primitive p;
+        p.material = material(lod.billboard_ftx, lod.billboard_txs);
+        float hw = lod.billboard_size[0] * 0.5f, h = lod.billboard_size[1];
+        float u0 = lod.billboard_uv[0], u1 = lod.billboard_uv[1];
+        float v0 = lod.billboard_uv[2], v1 = lod.billboard_uv[3];
+        p.positions = {-hw, 0, 0,   hw, 0, 0,   hw, h, 0,   -hw, h, 0};
+        p.normals   = {0, 0, 1,  0, 0, 1,  0, 0, 1,  0, 0, 1};
+        p.uvs       = {u0, v1,  u1, v1,  u1, v0,  u0, v0};
+        p.indices   = {0, 1, 2,  0, 2, 3};
+        gltf::Mesh mesh;
+        mesh.name = lod.name.empty() ? "billboard" : lod.name;
+        mesh.primitives.push_back(std::move(p));
+        sc_.meshes.push_back(std::move(mesh));
+        gltf::Node n;
+        n.name = sc_.meshes.back().name;
+        n.mesh = static_cast<int>(sc_.meshes.size()) - 1;
+        std::ostringstream ex;
+        ex << "{\"billboard\":true,\"width\":" << lod.billboard_size[0]
+           << ",\"height\":" << lod.billboard_size[1] << ",\"uv\":[" << u0 << "," << u1 << ","
+           << v0 << "," << v1 << "]}";
+        n.extras_json = ex.str();
+        sc_.nodes.push_back(std::move(n));
     }
 
 private:
@@ -427,7 +469,13 @@ private:
                 }
             }
         }
+        // An svd lists the same animations on every car of a train (the steam
+        // train's pistons on the carriage too); one with no track for any
+        // bone of this skeleton moves nothing here, and glTF forbids an
+        // animation without channels: record it instead.
         if (!ga.channels.empty()) sc_.animations.push_back(std::move(ga));
+        else if (anim.bones.empty()) empty_.push_back(anim.symbol);   // a 0-bone "no motion" ban
+        else unbound_.push_back(anim.symbol);
     }
 
     int image(const std::string& ftx, bool with_alpha) {
@@ -506,6 +554,8 @@ private:
     std::map<std::string, int>  materials_;
     std::set<std::string>       unresolved_;
     std::vector<std::string>    material_info_;
+    std::vector<std::string>    unbound_;
+    std::vector<std::string>    empty_;
 };
 
 std::size_t triangle_count(const Shape& s) {
@@ -519,16 +569,34 @@ struct LoadedLod {
     bool                       ok = false;
     Shape                      shape;
     std::vector<BoneAnimation> anims;
+    std::vector<std::string>   bad_anims;   // listed but unreadable
+    std::vector<std::string>   lost_anims;  // listed, in no OVL of the install
+    bool                       billboard = false;
+    bool                       lost = false;   // mesh in no OVL of the install
     std::string                error;
 };
 
-bool load_shape_by_symbol(const OvlParser& parser, const std::string& sym, Shape& out,
-                          std::string& err) {
-    auto ref = find_linked(parser, sym);
-    if (!ref) { err = "mesh " + sym + " not in this OVL pair"; return false; }
+std::size_t lod_triangles(const LoadedLod& L) { return L.billboard ? 2 : triangle_count(L.shape); }
+
+// The LOD's mesh, from this pair or (test/SceneryItemVisuals → test/Shapes,
+// Supports' girders) from the OVL of the install the index names.
+// `lost` = in no OVL at all (a dangling reference of the game's data).
+bool load_shape_by_symbol(AssetSource& assets, const std::string& sym, Shape& out,
+                          std::string& err, bool& lost) {
+    lost = false;
     std::string tag = tag_of(sym);
     if (tag != "shs" && tag != "bsh") { err = "unsupported mesh tag " + tag; return false; }
-    return read_shape(parser, ref->side, ref->index, tag == "bsh", out, err);
+    bool found = false, ok = false;
+    assets.find_and_read(sym, [&](const OvlParser& p, const LinkedRef& ref) {
+        found = true;
+        ok = read_shape(p, ref.side, ref.index, tag == "bsh", out, err);
+        return ok;
+    });
+    if (!found) {
+        lost = true;
+        err = "mesh " + sym + " in no OVL of the install";
+    }
+    return ok;
 }
 
 }  // namespace
@@ -539,6 +607,7 @@ ExtractResult SceneryExtractor::extract(const OvlParser& parser, const ExtractCo
     AssetSource textures(parser, ctx.texture_index, recolor ? ctx.recolor : nullptr);
     const auto shops = read_shops(parser, textures);
     std::set<std::string> used_meshes;   // lowercased "name:tag"
+    std::set<std::string> svd_files;     // lowercased glb names an svd wrote
     std::filesystem::create_directories(ctx.output_dir);
 
     auto write_scene = [&](SceneBuilder& b, const std::filesystem::path& path) {
@@ -587,8 +656,23 @@ ExtractResult SceneryExtractor::extract(const OvlParser& parser, const ExtractCo
                 LoadedLod L;
                 L.lod = lod;
                 used_meshes.insert(lower(lod.mesh_symbol));
-                L.ok = load_shape_by_symbol(parser, lod.mesh_symbol, L.shape, L.error);
-                if (!L.ok) {
+                if (lod.mesh_type == 4) {   // billboard: a textured quad, no mesh
+                    L.billboard = L.ok = true;
+                    if (lod.billboard_ftx.empty()) {
+                        L.ok = false;
+                        L.error = "billboard without texture";
+                        ctx.log("svd " + svd.symbol + ": LOD " + lod.name + " " + L.error);
+                        ++res.errors;
+                    }
+                    lods.push_back(std::move(L));
+                    continue;
+                }
+                L.ok = load_shape_by_symbol(textures, lod.mesh_symbol, L.shape, L.error, L.lost);
+                if (!L.ok && L.lost) {
+                    // Not an extractor failure: the game data points at a mesh
+                    // that ships nowhere; the other LODs still describe the item.
+                    ctx.log("svd " + svd.symbol + ": LOD " + lod.mesh_symbol + " skipped: " + L.error);
+                } else if (!L.ok) {
                     // Counted as an error: silently falling back to a coarser LOD
                     // would ship the wrong model.
                     ctx.log("svd " + svd.symbol + ": LOD " + lod.mesh_symbol + " unreadable: " + L.error);
@@ -596,13 +680,23 @@ ExtractResult SceneryExtractor::extract(const OvlParser& parser, const ExtractCo
                 }
                 if (L.ok && L.shape.skinned) {
                     for (const auto& a : lod.animations) {
-                        auto ref = find_linked(parser, a);
                         BoneAnimation ba;
                         std::string aerr;
-                        if (ref && read_bone_animation(parser, ref->side, ref->index, ba, aerr))
+                        bool found = false;
+                        bool ok = textures.find_and_read(a, [&](const OvlParser& p, const LinkedRef& ref) {
+                            found = true;
+                            return read_bone_animation(p, ref.side, ref.index, ba, aerr);
+                        });
+                        if (ok) {
                             L.anims.push_back(std::move(ba));
-                        else
-                            ctx.log("svd " + svd.symbol + ": animation " + a + " unreadable");
+                        } else if (!found) {   // dangling reference of the game data
+                            ctx.log("svd " + svd.symbol + ": animation " + a + " in no OVL of the install");
+                            L.lost_anims.push_back(a);
+                        } else {
+                            ctx.log("svd " + svd.symbol + ": animation " + a + " unreadable: " + aerr);
+                            L.bad_anims.push_back(a);
+                            ++res.errors;
+                        }
                     }
                 }
                 lods.push_back(std::move(L));
@@ -612,8 +706,7 @@ ExtractResult SceneryExtractor::extract(const OvlParser& parser, const ExtractCo
             // between content packs; the triangle count never lies).
             int best = -1;
             for (std::size_t k = 0; k < lods.size(); ++k)
-                if (lods[k].ok && (best < 0 || triangle_count(lods[k].shape) >
-                                               triangle_count(lods[best].shape)))
+                if (lods[k].ok && (best < 0 || lod_triangles(lods[k]) > lod_triangles(lods[best])))
                     best = static_cast<int>(k);
             if (best < 0) {
                 ctx.log("svd " + svd.symbol + ": no readable LOD");
@@ -629,17 +722,34 @@ ExtractResult SceneryExtractor::extract(const OvlParser& parser, const ExtractCo
                 bool is_best = static_cast<int>(k) == best;
                 if (!is_best && !ctx.all_lods) continue;
                 SceneBuilder b(svd.symbol, textures);
-                b.add_shape(lods[k].shape, lods[k].anims);
+                if (lods[k].billboard) b.add_billboard(lods[k].lod);
+                else b.add_shape(lods[k].shape, lods[k].anims);
                 std::ostringstream ex;
                 ex << "{\"rct3_svd\":" << jstr(svd.symbol) << ",\"lod\":" << jstr(lods[k].lod.name)
                    << ",\"lod_distance\":" << lods[k].lod.distance;
+                auto jlist = [&](const char* key, const std::vector<std::string>& v) {
+                    ex << ",\"" << key << "\":[";
+                    for (std::size_t q = 0; q < v.size(); ++q) ex << (q ? "," : "") << jstr(v[q]);
+                    ex << "]";
+                };
+                jlist("animations", lods[k].lod.animations);
+                if (!b.unbound_animations().empty()) jlist("unbound_animations", b.unbound_animations());
+                if (!b.empty_animations().empty()) jlist("empty_animations", b.empty_animations());
+                if (!lods[k].lost_anims.empty()) jlist("lost_animations", lods[k].lost_anims);
+                std::vector<std::string> lost_lods;
+                for (const auto& o : lods) if (o.lost) lost_lods.push_back(o.lod.mesh_symbol);
+                if (!lost_lods.empty()) jlist("lost_lods", lost_lods);
+                if (!lods[k].bad_anims.empty()) jlist("unreadable_animations", lods[k].bad_anims);
                 if (!svd_shops.empty() && !svd_shops[0].name.empty())
                     ex << ",\"name\":" << jstr(svd_shops[0].name);
                 ex << "}";
                 b.scene().extras_json = ex.str();
                 auto path = ctx.output_dir /
-                    (is_best ? base + ".glb" : base + "_" + sanitize(strip_tag(lods[k].lod.mesh_symbol)) + ".glb");
+                    (is_best ? base + ".glb"
+                             : base + "_" + sanitize(lods[k].billboard ? lods[k].lod.name + "_billboard"
+                                                                       : strip_tag(lods[k].lod.mesh_symbol)) + ".glb");
                 write_scene(b, path);
+                svd_files.insert(lower(path.filename().string()));
                 unresolved.insert(b.unresolved().begin(), b.unresolved().end());
                 if (is_best) mat_info = b.material_info();
             }
@@ -653,7 +763,13 @@ ExtractResult SceneryExtractor::extract(const OvlParser& parser, const ExtractCo
                 const auto& L = lods[k];
                 j << "    {\"name\": " << jstr(L.lod.name) << ", \"mesh\": " << jstr(L.lod.mesh_symbol)
                   << ", \"mesh_type\": " << L.lod.mesh_type << ", \"distance\": " << L.lod.distance;
-                if (L.ok) {
+                if (L.ok && L.billboard) {
+                    j << ", \"billboard\": {\"ftx\": " << jstr(L.lod.billboard_ftx)
+                      << ", \"txs\": " << jstr(L.lod.billboard_txs) << ", \"width\": " << L.lod.billboard_size[0]
+                      << ", \"height\": " << L.lod.billboard_size[1] << ", \"uv\": [" << L.lod.billboard_uv[0]
+                      << ", " << L.lod.billboard_uv[1] << ", " << L.lod.billboard_uv[2] << ", "
+                      << L.lod.billboard_uv[3] << "]}";
+                } else if (L.ok) {
                     std::size_t verts = 0;
                     for (const auto& p : L.shape.parts) verts += p.verts.size();
                     j << ", \"vertices\": " << verts << ", \"triangles\": " << triangle_count(L.shape)
@@ -706,7 +822,11 @@ ExtractResult SceneryExtractor::extract(const OvlParser& parser, const ExtractCo
             }
             SceneBuilder b(shape.symbol, textures);
             b.add_shape(shape, {});
-            write_scene(b, ctx.output_dir / (sanitize(shape.symbol) + ".glb"));
+            // A billboard svd and a stray shs can share a name (BBBush01:svd,
+            // BBBush01:shs): the svd keeps it, the mesh takes its tag.
+            std::string file = sanitize(shape.symbol) + ".glb";
+            if (svd_files.count(lower(file))) file = sanitize(shape.symbol) + "_" + tag + ".glb";
+            write_scene(b, ctx.output_dir / file);
         }
     }
     return res;

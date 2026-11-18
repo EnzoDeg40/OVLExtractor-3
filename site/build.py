@@ -232,10 +232,12 @@ def build(inventory: dict) -> dict:
         notes = json.load(fh)
     docs = Docs(DOCS)
     code = code_hits(EXTRACTORS)
-    complete = {}
+    complete, extractor_errors = {}, None
     if os.path.exists(COMPLETE):
         with open(COMPLETE, encoding='utf-8') as fh:
-            complete = json.load(fh)['tags']
+            c = json.load(fh)
+            complete, extractor_errors = c['tags'], c.get('errors')
+    tag_errors = (extractor_errors or {}).get('tags', {})
 
     counts: Counter = Counter()
     files: Counter = Counter()
@@ -255,6 +257,8 @@ def build(inventory: dict) -> dict:
         info['name'] = names[tag].most_common(1)[0][0] if names[tag] else None
         if tag in complete:
             info['c'] = complete[tag]
+        if tag in tag_errors:
+            info['x'] = tag_errors[tag]   # the extractor's own errors (complete.py --log)
         tags[tag] = info
 
     pairs = []
@@ -286,6 +290,8 @@ def build(inventory: dict) -> dict:
         totals=totals,
         tags=tags,
         pairs=pairs,
+        errors=dict(batch=extractor_errors['batch'], failed=extractor_errors['failed'],
+                    other={t: d for t, d in tag_errors.items() if t not in tags}) if extractor_errors else None,
     )
 
 

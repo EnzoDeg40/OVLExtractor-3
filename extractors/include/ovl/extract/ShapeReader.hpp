@@ -88,6 +88,13 @@ struct VisualLod {
     std::string              mesh_symbol;     // "foo:shs" / "foo:bsh" (symbol resolve)
     float                    distance = 0;    // LOD switch distance
     std::vector<std::string> animations;      // "foo:ban" symbols, in order
+    // mesh_type 4 = billboard (docs §13.4): a camera-facing textured quad,
+    // no shs/bsh. +0x18 ftx slot, +0x1C txs slot (BillboardStandard),
+    // +0x20 width, +0x24 height, +0x28..+0x34 texture rectangle.
+    std::string              billboard_ftx;
+    std::string              billboard_txs;
+    float                    billboard_size[2] = {1, 1};
+    float                    billboard_uv[4] = {0, 1, 0, 1};
 };
 
 struct SceneryVisual {

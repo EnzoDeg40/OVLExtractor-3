@@ -110,7 +110,10 @@ bool read_shape(const OvlParser& parser, OvlSide side, std::size_t lf_index,
         local_ptr  = hr->read_u32();
         world_ptr  = hr->read_u32();
     }
-    if (vc == 0 || ic == 0 || vc > 200000 || ic > 600000) {
+    // vc = ic = 0 is a real case: a bsh with bones and no geometry, the
+    // pivot / bogie / link of a train car (docs §8.6, "empty BoneShape").
+    const bool empty = vc == 0 && ic == 0;
+    if (!empty && (vc == 0 || ic == 0 || vc > 200000 || ic > 600000)) {
         err = "implausible counts v=" + std::to_string(vc) + " i=" + std::to_string(ic);
         return false;
     }
@@ -123,7 +126,8 @@ bool read_shape(const OvlParser& parser, OvlSide side, std::size_t lf_index,
             sm_ptrs.push_back(p);
         }
     }
-    if (sm_ptrs.empty()) { err = "no sub-mesh table"; return false; }
+    if (empty) sm_ptrs.clear();
+    else if (sm_ptrs.empty()) { err = "no sub-mesh table"; return false; }
 
     // Materials: this loader reference's symbol-resolve slice, as consecutive
     // (ftx, txs) pairs in sub-mesh order.
@@ -220,7 +224,10 @@ bool read_bone_animation(const OvlParser& parser, OvlSide side,
     std::uint32_t count = r->read_u32();
     std::uint32_t bones_ptr = r->read_u32();
     out.total_time = r->read_f32();
-    if (count == 0 || count > 4096) { err = "implausible bone count"; return false; }
+    // count = 0 (and total time 0) is a real, empty animation: "no motion"
+    // (wheelidle on chain lifts, Claw, RotatingTowerCap0). Not an error.
+    if (count > 4096) { err = "implausible bone count " + std::to_string(count); return false; }
+    if (count == 0) return true;
     auto br = open_at(parser, bones_ptr);
     if (!br) { err = "bones pointer unresolved"; return false; }
     auto read_keys = [&](std::uint32_t ptr, std::uint32_t n) {
@@ -313,7 +320,11 @@ bool read_scenery_visual(const OvlParser& parser, OvlSide side,
         lod.name = string_at_slot(parser, name_ptr, lod_off + 4);
         lod.mesh_symbol = resolve_at(parser, lod_off + 0x08);
         if (lod.mesh_symbol.empty()) lod.mesh_symbol = resolve_at(parser, lod_off + 0x10);
-        l->seek(l->tell() + 0x38 - 0x08);
+        lod.billboard_ftx = resolve_at(parser, lod_off + 0x18);
+        lod.billboard_txs = resolve_at(parser, lod_off + 0x1C);
+        l->seek(l->tell() + 0x20 - 0x08);
+        for (float& f : lod.billboard_size) f = l->read_f32();
+        for (float& f : lod.billboard_uv) f = l->read_f32();
         lod.distance = l->read_f32();
         std::uint32_t anim_count = l->read_u32();
         l->read_u32();

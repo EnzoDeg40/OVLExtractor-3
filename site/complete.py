@@ -60,8 +60,9 @@ and, without counting it against the resource:
     skeleton    svd .glb with no mesh: its bsh has bones but 0 vertices (a
                 train car's pivot / bogie / link, whose body is another
                 svd); the .glb holds the skeleton and its animations
-    void        svd .glb with nothing at all: its only LOD is an shs with 0
-                vertices and 0 bones (the 297 `*joined_r` pieces of Track34)
+    void        svd .glb with nothing at all: its LODs are shs with 0
+                vertices (Track34's 99 `*joined_r` pieces, water-slide and
+                bobsleigh bogies, Shelters/invisibleproxy)
     billboard   the svd's only LOD is a billboard (mesh type 4): the .glb is
                 the textured quad the game turns towards the camera
     unbound     the animations the LOD lists have no track for a bone of
@@ -120,7 +121,7 @@ LABELS = {
     'missing': 'aucun .glb écrit',
     'engine': 'texture du moteur (dans aucun OVL, pas un manque)',
     'skeleton': 'squelette sans géométrie (pivot / bogie / attelage de wagon : bsh à 0 sommet)',
-    'void': 'visuel vide (shs à 0 sommet : rien à dessiner)',
+    'void': 'visuel vide (shs à 0 sommet ni os : pièces *joined_r de Track34, bogies, proxy invisible)',
     'billboard': 'billboard seul (quad texturé tourné vers la caméra, LOD type 4)',
     'unbound': 'animations sans piste pour ces os (ou ban vide « immobile »)',
     'lost': 'LOD ou animation dans aucun OVL de l’installation (référence morte du jeu)',
@@ -639,7 +640,8 @@ def read_log(path: str) -> dict:
                     continue
                 failed += 1
                 for msg in lines[:n]:
-                    t = re.match(r'^(\w{3}) \S+: ', msg) or re.match(r'^[^ :]+:(\w{3}): ', msg)
+                    t = (re.match(r'^(\w{3}) \S+: ', msg) or re.match(r'^[^ :]+:(\w{3}): ', msg)
+                         or re.match(r'^(\w{3}): ', msg))
                     note(t.group(1) if t else ext, msg)
                 if len(lines) < n:   # a run without -v: only the count is known
                     note(ext, f'{n - len(lines)} erreur(s), détail avec -v', n - len(lines))
