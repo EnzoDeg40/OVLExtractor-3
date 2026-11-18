@@ -1,27 +1,712 @@
 {
- "output": "/tmp/claude-501/-Users-enzo-dev-rct3/d20efc87-6fe3-4902-8ee9-42ef351571ce/scratchpad/cmp/all",
+ "output": "/private/tmp/claude-501/-Users-enzo-dev-rct3/d549886a-eca5-4ee7-a91d-2d2605c6a9e1/scratchpad/all",
  "tags": {
+  "anr": {
+   "n": 96,
+   "ok": 96,
+   "rule": ".flatride.json, pas de unk*",
+   "issues": []
+  },
+  "asd": {
+   "n": 6,
+   "ok": 6,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": []
+  },
+  "ban": {
+   "n": 1670,
+   "ok": 1670,
+   "rule": ".anim.json avec les os et clés de l’OVL",
+   "issues": [
+    {
+     "k": "empty",
+     "label": "maillage vide dans l’OVL (rien à extraire)",
+     "n": 7,
+     "ex": [
+      "Characters/Pincer/Claw/Claw (aucun os)",
+      "tracks/coasters/Track33/ChainEnd_data/wheelidle (aucun os)",
+      "tracks/coasters/Track33/ChainEndLeft_data/wheelidle (aucun os)",
+      "tracks/coasters/Track33/ChainStart_data/wheelidle (aucun os)",
+      "tracks/coasters/Track33/ChainStartLeft_data/wheelidle (aucun os)",
+      "tracks/coasters/Track59/RotatingTowerCap180_data/RotatingTowerCap0 (aucun os)",
+      "tracks/coasters/Track59/RotatingTowerCap90CW_data/RotatingTowerCap0CW (aucun os)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "bsh": {
+   "n": 2217,
+   "ok": 2207,
+   "rule": ".obj avec tous les sommets, triangles, sous-maillages ; texture de chaque sous-maillage dans le .mtl",
+   "issues": [
+    {
+     "k": "engine",
+     "label": "texture du moteur (dans aucun OVL, pas un manque)",
+     "n": 100,
+     "ex": [
+      "Cars/CoasterCars/Dingy/Dingy/Dingy (watermask:ftx)",
+      "Cars/CoasterCars/Dingy/Dingy/DingyLOD (watermask:ftx)",
+      "Cars/CoasterCars/Dingy/Dingy/DingyLOD2 (watermask:ftx)",
+      "Cars/CoasterCars/PenguinBobSleigh/PenguinBobSleigh/PenguinBobLowLod (Penguin2:ftx)",
+      "Cars/CoasterCars/WaterCoaster/WaterCoaster/WaterCoasterHLOD (watermask:ftx)",
+      "Cars/CoasterCars/WaterCoaster/WaterCoaster/WaterCoasterMLOD (watermask:ftx)",
+      "Cars/CoasterCars/WaterCoaster/WaterCoaster/WaterCoasterLLOD (watermask:ftx)",
+      "Cars/TrackedRideCars/BumperBoats/BumperBoats/BumperBoat (watermask:ftx)",
+      "Cars/TrackedRideCars/BumperBoats/BumperBoats/BumperBoatLOD1 (watermask:ftx)",
+      "Cars/TrackedRideCars/BumperBoats/BumperBoats/BumperBoatLOD2 (watermask:ftx)",
+      "Cars/TrackedRideCars/Canoe/Canoe/CanoeHigh (watermask:ftx)",
+      "Cars/TrackedRideCars/Canoe/Canoe/CanoeMed (watermask:ftx)"
+     ],
+     "soft": true
+    },
+    {
+     "k": "empty",
+     "label": "maillage vide dans l’OVL (rien à extraire)",
+     "n": 15,
+     "ex": [
+      "Cars/CoasterCars/Bobsleigh/Bobsleigh/BobsleighCar",
+      "Cars/CoasterCars/Dingy/Dingy/DingyCar",
+      "Cars/CoasterCars/FlyingTurnsBobsleigh/FlyingTurnsBobsleigh/CarPivot",
+      "Cars/CoasterCars/HyperTwister/HyperTwister/Axel",
+      "Cars/CoasterCars/InvertedShuttle/InvertedShuttle/Axel",
+      "Cars/CoasterCars/Marlin/Marlin/CarPivot",
+      "Cars/CoasterCars/Pipeline/Pipeline/PipelineLink",
+      "Cars/TrackedRideCars/Chair/Chair/ChairLiftCar_HIBogey",
+      "Cars/TrackedRideCars/Chair/Chair/ChairLiftCar_MEBogey",
+      "Cars/TrackedRideCars/Chair/Chair/ChairLiftCar_LOBogey",
+      "Cars/TrackedRideCars/ProBowlRubberRing/ProBowlRubberRing/probowlbogie",
+      "Cars/TrackedRideCars/RaftSlide/RaftSlide/raftslideBogie"
+     ],
+     "soft": true
+    },
+    {
+     "k": "geometry",
+     "label": "sommets ou triangles manquants",
+     "n": 9,
+     "ex": [
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_HI (56 sommets / 28 faces au lieu de 136 / 68)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_ME (40 sommets / 20 faces au lieu de 120 / 60)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_LO (24 sommets / 12 faces au lieu de 104 / 52)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02hlod (549 sommets / 426 faces au lieu de 565 / 434)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02mlod (445 sommets / 270 faces au lieu de 461 / 278)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02llod (238 sommets / 134 faces au lieu de 254 / 142)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03hlod (591 sommets / 453 faces au lieu de 609 / 459)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03mlod (426 sommets / 268 faces au lieu de 438 / 274)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03llod (130 sommets / 90 faces au lieu de 142 / 96)"
+     ],
+     "soft": false
+    },
+    {
+     "k": "submesh",
+     "label": "sous-maillage manquant",
+     "n": 9,
+     "ex": [
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_HI (1 sur 2)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_ME (1 sur 2)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_LO (1 sur 2)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02hlod (4 sur 5)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02mlod (4 sur 5)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02llod (4 sur 5)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03hlod (5 sur 6)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03mlod (5 sur 6)",
+      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03llod (3 sur 4)"
+     ],
+     "soft": false
+    },
+    {
+     "k": "texture",
+     "label": "texture introuvable",
+     "n": 1,
+     "ex": [
+      "Cars/TrackedRideCars/LargeRiverRaft/LargeRiverRaft/LargeRiverRaft_Hlod (shiny:ftx)"
+     ],
+     "soft": false
+    }
+   ]
+  },
+  "btbl": {
+   "n": 0,
+   "ok": 0,
+   "rule": "aucun symbole : lu à travers les tex",
+   "issues": []
+  },
+  "ced": {
+   "n": 41,
+   "ok": 41,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 41,
+     "ex": [
+      "CarriedItems/MainCarriedItems/salt (unk_0C)",
+      "CarriedItems/MainCarriedItems/ketchup (unk_0C)",
+      "CarriedItems/MainCarriedItems/mustard (unk_0C)",
+      "CarriedItems/MainCarriedItems/cheese (unk_0C)",
+      "CarriedItems/MainCarriedItems/vinegar (unk_0C)",
+      "CarriedItems/MainCarriedItems/wafer (unk_0C)",
+      "CarriedItems/MainCarriedItems/onion (unk_0C)",
+      "CarriedItems/MainCarriedItems/chocolate (unk_0C)",
+      "CarriedItems/MainCarriedItems/sprinkles (unk_0C)",
+      "CarriedItems/MainCarriedItems/crushednuts (unk_0C)",
+      "CarriedItems/MainCarriedItems/chilli (unk_0C)",
+      "CarriedItems/MainCarriedItems/chilliSauce (unk_0C)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "chg": {
+   "n": 4,
+   "ok": 4,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 4,
+     "ex": [
+      "Style/Vanilla/CapeTyphoon/Style/CRoomGeneric (attraction.unk_3C)",
+      "Style/Vanilla/CapeTyphoon/Style/CRoomWhale (attraction.unk_3C)",
+      "Style/Vanilla/CapeTyphoon/Style/CRoomBeachHut (attraction.unk_3C)",
+      "Style/Vanilla/CapeTyphoon/Style/CRoomShip (attraction.unk_3C)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "cid": {
+   "n": 179,
+   "ok": 179,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 179,
+     "ex": [
+      "CarriedItems/CTCarriedItems/HersheyS (unk_00)",
+      "CarriedItems/CTCarriedItems/HersheyM (unk_00)",
+      "CarriedItems/CTCarriedItems/HersheyL (unk_00)",
+      "CarriedItems/CTCarriedItems/HersheyXL (unk_00)",
+      "CarriedItems/CTCarriedItems/Inflatable_C (unk_00)",
+      "CarriedItems/CTCarriedItems/Inflatable_T (unk_00)",
+      "CarriedItems/CTCarriedItems/Inflatable_A (unk_00)",
+      "CarriedItems/CTCarriedItems/Sunglasses_A (unk_00)",
+      "CarriedItems/CTCarriedItems/Sunglasses_C (unk_00)",
+      "CarriedItems/CTCarriedItems/Sunglasses_T (unk_00)",
+      "CarriedItems/CTCarriedItems/SwimsuitV1_C (unk_00)",
+      "CarriedItems/CTCarriedItems/SwimsuitV1_T (unk_00)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "enc": {
+   "n": 3,
+   "ok": 3,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": []
+  },
+  "ent": {
+   "n": 14,
+   "ok": 14,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": []
+  },
+  "fct": {
+   "n": 18,
+   "ok": 18,
+   "rule": ".font.json avec tous les glyphes, page .tga",
+   "issues": [
+    {
+     "k": "nopage",
+     "label": "page définie par aucun OVL (rien à extraire)",
+     "n": 1,
+     "ex": [
+      "Main/LucidaConsole (LucidaConsole:tex)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "flic": {
+   "n": 0,
+   "ok": 0,
+   "rule": "aucun symbole : lu à travers les tex",
+   "issues": []
+  },
+  "ftx": {
+   "n": 1597,
+   "ok": 1450,
+   "rule": ".tga à la taille de l’en-tête, _rgba si alpha, _fNN par image, .json",
+   "issues": [
+    {
+     "k": "sidecar",
+     "label": "sidecar .json différent de l’en-tête",
+     "n": 147,
+     "ex": [
+      "Cars/CoasterCars/Alpine/Alpine/Alpine",
+      "Cars/CoasterCars/BarrelCar/BarrelCar/BarrelCar",
+      "Cars/CoasterCars/BloodDrop/BloodDrop/BloodDrop",
+      "Cars/CoasterCars/Bobsleigh/Bobsleigh/Bobsleigh",
+      "Cars/CoasterCars/BulletCoaster/BulletCoaster/BulletCoaster",
+      "Cars/CoasterCars/CannonCoaster/CannonCoaster/CannonCoaster",
+      "Cars/CoasterCars/Dingy/Dingy/Dingy",
+      "Cars/CoasterCars/MaggotCoaster/MaggotCoaster/MAGGOTCoaster",
+      "Cars/CoasterCars/MineRide/MineRide/MineRide",
+      "Cars/CoasterCars/MineTrain/MineTrain/MineTrain",
+      "Cars/CoasterCars/MiniCoasterToboggan/MiniCoasterToboggan/MiniToboggan",
+      "Cars/CoasterCars/RoboCoaster/RoboCoaster/RoboCoaster"
+     ],
+     "soft": false
+    }
+   ]
+  },
+  "gsi": {
+   "n": 3689,
+   "ok": 3687,
+   "rule": ".tga à la taille du rectangle, rectangle dans sa page",
+   "issues": [
+    {
+     "k": "degenerate",
+     "label": "rectangle vide dans l’OVL (rien à extraire)",
+     "n": 20,
+     "ex": [
+      "Main/FrontScreen_QuarterCircle_BR (512,0,188,322)",
+      "Main/FrontScreen_QuarterCircle_TL (188,322,512,0)",
+      "Main/FrontScreen_QuarterCircle_TR (512,322,188,0)",
+      "Main/Land_Brush_Height_Smooth_Random (81,1,41,121)",
+      "Main/VScrollBar_RiderUp (135,150,34,35)",
+      "Main/VScrollBar_RiderUpOver (135,150,34,35)",
+      "Main/VScrollBar_RiderPressed (135,150,34,35)",
+      "Main/CircularViewHollowEdgeL (131,252,3,380)",
+      "Main/CircularViewHollowShadowL (131,121,3,249)",
+      "Main/BackgroundCurvedMirrored (301,285,284,283)",
+      "Main/ArrowLeft (181,36,167,50)",
+      "Main/ArrowDown (167,36,151,20)"
+     ],
+     "soft": true
+    },
+    {
+     "k": "nopage",
+     "label": "page définie par aucun OVL (rien à extraire)",
+     "n": 7,
+     "ex": [
+      "Main/DrawSolidColour (DrawSolidColour:tex)",
+      "Main/GameScreenIcon_Pause (RCT1_icons:tex)",
+      "Main/GameScreenIcon_Disc (RCT1_icons:tex)",
+      "Main/GameScreenIcon_ClearLand (RCT1_icons:tex)",
+      "Main/GameScreenIcon_Landscape (RCT1_icons:tex)",
+      "Main/GameScreenIcon_Water (RCT1_icons:tex)",
+      "Main/GameScreenIcon_Scenery (RCT1_icons:tex)"
+     ],
+     "soft": true
+    },
+    {
+     "k": "size",
+     "label": "taille différente de l’OVL",
+     "n": 1,
+     "ex": [
+      "gui/LoadingScreen/LoadingScreen/LoadingScreen (1024×1024 au lieu de 581×181)"
+     ],
+     "soft": false
+    },
+    {
+     "k": "nofile",
+     "label": "aucune sortie écrite",
+     "n": 1,
+     "ex": [
+      "StaffUniforms/Standard/Icon/Icon"
+     ],
+     "soft": false
+    }
+   ]
+  },
+  "mam": {
+   "n": 35,
+   "ok": 35,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": []
+  },
+  "mdl": {
+   "n": 50,
+   "ok": 50,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 50,
+     "ex": [
+      "Cars/TrackedRideCars/Elephant/Elephant/ElephantTransport (model.lods.meshes.unk_0C)",
+      "WildAnimals/Camel/Camel_data/BabyCamel (model.lods.meshes.unk_0C)",
+      "WildAnimals/Camel/Camel_data/AdultCamel (model.lods.meshes.unk_0C)",
+      "WildAnimals/chimp/chimp_data/AdultChimp (model.lods.meshes.unk_0C)",
+      "WildAnimals/chimp/chimp_data/BabyChimp (model.lods.meshes.unk_0C)",
+      "WildAnimals/elephant/elephant_data/AdultElephant (model.lods.meshes.unk_0C)",
+      "WildAnimals/elephant/elephant_data/BabyElephant (model.lods.meshes.unk_0C)",
+      "WildAnimals/giraffe/giraffe_data/AdultGiraffe (model.lods.meshes.unk_0C)",
+      "WildAnimals/giraffe/giraffe_data/BabyGiraffe (model.lods.meshes.unk_0C)",
+      "WildAnimals/gorilla/gorilla_data/MaleGorilla (model.lods.meshes.unk_0C)",
+      "WildAnimals/gorilla/gorilla_data/FemaleGorilla (model.lods.meshes.unk_0C)",
+      "WildAnimals/gorilla/gorilla_data/BabyGorilla (model.lods.meshes.unk_0C)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "mms": {
+   "n": 798,
+   "ok": 798,
+   "rule": ".glb : textures, images, morphs animés",
+   "issues": []
+  },
+  "modelanim": {
+   "n": 1125,
+   "ok": 1125,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": []
+  },
+  "phd": {
+   "n": 87,
+   "ok": 87,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 87,
+     "ex": [
+      "Characters/AF/AF01_Head_Main/Head_AF01 (unk_80)",
+      "Characters/AF/AF01_Head_Main/SS_Head_AF01 (unk_80)",
+      "Characters/AF/AF02_Head_Main/Head_AF02 (unk_80)",
+      "Characters/AF/AF02_Head_Main/SS_Head_AF02 (unk_80)",
+      "Characters/AF/AF03_Head_Main/Head_AF03 (unk_80)",
+      "Characters/AF/AF03_Head_Main/SS_Head_AF03 (unk_80)",
+      "Characters/AF/AF04_Head_Main/Head_AF04 (unk_80)",
+      "Characters/AF/AF04_Head_Main/SS_Head_AF04 (unk_80)",
+      "Characters/AF/AF05_Head_Main/Head_AF05 (unk_80)",
+      "Characters/AF/AF05_Head_Main/SS_Head_AF05 (unk_80)",
+      "Characters/AF/AF06_Head_Main/Head_AF06 (unk_80)",
+      "Characters/AF/AF06_Head_Main/SS_Head_AF06 (unk_80)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "ppg": {
+   "n": 157,
+   "ok": 157,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 157,
+     "ex": [
+      "Characters/AF/AF01_Body_Stub/AF01_Body (unk_00)",
+      "Characters/AF/AF01_Head_Stub/AF01_Head (unk_00)",
+      "Characters/AF/AF01_Legs_Stub/AF01_Legs (unk_00)",
+      "Characters/AF/AF01_SwimSuitBody1_Stub/AF01_SwimSuitBody1 (unk_00)",
+      "Characters/AF/AF01_SwimSuitBody2_Stub/AF01_SwimSuitBody2 (unk_00)",
+      "Characters/AF/AF01_SwimSuitLegs1_Stub/AF01_SwimSuitLegs1 (unk_00)",
+      "Characters/AF/AF01_SwimSuitLegs2_Stub/AF01_SwimSuitLegs2 (unk_00)",
+      "Characters/AF/AF02_Head_Stub/AF02_Head (unk_00)",
+      "Characters/AF/AF03_Head_Stub/AF03_Head (unk_00)",
+      "Characters/AF/AF04_Head_Stub/AF04_Head (unk_00)",
+      "Characters/AF/AF05_Head_Stub/AF05_Head (unk_00)",
+      "Characters/AF/AF06_Body_Stub/AF06_Body (unk_00)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "prt": {
+   "n": 791,
+   "ok": 791,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 791,
+     "ex": [
+      "Characters/AF/AF01_Body_Main/Body_AF01_L1 (unk_00)",
+      "Characters/AF/AF01_Body_Main/Body_AF01_L2 (unk_00)",
+      "Characters/AF/AF01_Body_Main/Body_AF01_L3 (unk_00)",
+      "Characters/AF/AF01_Body_Main/OptionalBody_AF01_L1 (unk_00)",
+      "Characters/AF/AF01_Body_Main/OptionalBody_AF01_L2 (unk_00)",
+      "Characters/AF/AF01_Body_Main/SkinBody_AF01_L1 (unk_00)",
+      "Characters/AF/AF01_Body_Main/SkinBody_AF01_L2 (unk_00)",
+      "Characters/AF/AF01_Body_Main/SkinBody_AF01_L3 (unk_00)",
+      "Characters/AF/AF01_Head_Main/Head_AF01_L3 (unk_00)",
+      "Characters/AF/AF01_Head_Main/SS_Head_AF01_L3 (unk_00)",
+      "Characters/AF/AF01_Legs_Main/Legs_AF01_L1 (unk_00)",
+      "Characters/AF/AF01_Legs_Main/Legs_AF01_L2 (unk_00)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "psi": {
+   "n": 41,
+   "ok": 41,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": []
+  },
+  "ptd": {
+   "n": 11,
+   "ok": 11,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 2,
+     "ex": [
+      "Path/Sand/Sand_Stub/Sand (unk_154)",
+      "Path/UnderWater/UnderWater_Stub/UnderWater (unk_154)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "pty": {
+   "n": 1,
+   "ok": 1,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 1,
+     "ex": [
+      "Pool/Default/Default_Stub/Default (unk_1B8)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "qtd": {
+   "n": 5,
+   "ok": 5,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": []
+  },
+  "rcg": {
+   "n": 58,
+   "ok": 58,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": []
+  },
+  "ric": {
+   "n": 280,
+   "ok": 280,
+   "rule": "voiture avec sa partie mobile, ses roues, ses essieux",
+   "issues": []
+  },
+  "rit": {
+   "n": 186,
+   "ok": 186,
+   "rule": ".train.json avec chaque voiture de ses emplacements",
+   "issues": []
+  },
+  "sal": {
+   "n": 27,
+   "ok": 27,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": []
+  },
+  "san": {
+   "n": 3010,
+   "ok": 3010,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": []
+  },
+  "sat": {
+   "n": 6,
+   "ok": 6,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": []
+  },
+  "shs": {
+   "n": 16367,
+   "ok": 16324,
+   "rule": ".obj avec tous les sommets, triangles, sous-maillages ; texture de chaque sous-maillage dans le .mtl",
+   "issues": [
+    {
+     "k": "engine",
+     "label": "texture du moteur (dans aucun OVL, pas un manque)",
+     "n": 307,
+     "ex": [
+      "Enclosures/Shelters/CattleShelter/CattleShelter_data/Proxy (5default:ftx)",
+      "Enclosures/Shelters/RhinoShelter/RhinoShelter_data/Proxy (5default:ftx)",
+      "Lights/Lights/Lightsphere (Lightsphere:ftx)",
+      "Path/Asphalt/Asphalt_Slope/Asphalt_Slope (chrome:ftx)",
+      "Path/Asphalt/Asphalt_Slope/Asphalt_Slope_Med (chrome:ftx)",
+      "Path/Asphalt/Asphalt_Slope_Straight/Asphalt_Slope_Straight (chrome:ftx)",
+      "Path/Asphalt/Asphalt_Slope_Straight/Asphalt_Slope_Straight_Med (chrome:ftx)",
+      "Path/Asphalt/Asphalt_Slope_Straight_left/Asphalt_Slope_Straight_left (chrome:ftx)",
+      "Path/Asphalt/Asphalt_Slope_Straight_left/Asphalt_Slope_Straight_left_Med (chrome:ftx)",
+      "Path/Asphalt/Asphalt_Slope_Straight_Right/Asphalt_Slope_Straight_Right (chrome:ftx)",
+      "Path/Asphalt/Asphalt_Slope_Straight_Right/Asphalt_Slope_Straight_Right_Med (chrome:ftx)",
+      "Path/Asphalt/Asphalt_Straight_A/Asphalt_Straight_A (chrome:ftx)"
+     ],
+     "soft": true
+    },
+    {
+     "k": "empty",
+     "label": "maillage vide dans l’OVL (rien à extraire)",
+     "n": 108,
+     "ex": [
+      "Cars/CoasterCars/PenguinBobSleigh/PenguinBobSleigh/Bogey",
+      "Cars/TrackedRideCars/BodySlide/BodySlide/BodySlideBogy",
+      "Cars/TrackedRideCars/MasterBlaster/MasterBlaster/MasterBlasterBogy",
+      "Cars/TrackedRideCars/MatSlide/MatSlide/MatSlideBogy",
+      "Enclosures/Shelters/invisibleproxy/invisibleproxy",
+      "Style/Vanilla/PathExtras/PathFountain/PathFountain/FountainLowLod",
+      "tracks/coasters/Track34/45medslope2steepslopejoined_r_data/45medslope2steepslopejoined_r_ME",
+      "tracks/coasters/Track34/45medslope2straightchainjoined_r_data/45medslope2straightchainjoined_r_ME",
+      "tracks/coasters/Track34/45medslope2straightjoined_r_data/45medslope2straightjoined_r_ME",
+      "tracks/coasters/Track34/45medslope2tiltleftjoined_r_data/45medslope2tiltleftjoined_r_ME",
+      "tracks/coasters/Track34/45medslope2tiltrightjoined_r_data/45medslope2tiltrightjoined_r_ME",
+      "tracks/coasters/Track34/45medslopechainjoined_r_data/45medslopechainjoined_r_ME"
+     ],
+     "soft": true
+    },
+    {
+     "k": "geometry",
+     "label": "sommets ou triangles manquants",
+     "n": 36,
+     "ex": [
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_HI (56 sommets / 28 faces au lieu de 60 / 30)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_ME (40 sommets / 20 faces au lieu de 44 / 22)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_LO (12 sommets / 6 faces au lieu de 16 / 8)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_HI (64 sommets / 32 faces au lieu de 68 / 34)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_ME (48 sommets / 24 faces au lieu de 52 / 26)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_LO (20 sommets / 10 faces au lieu de 24 / 12)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_HI (80 sommets / 40 faces au lieu de 84 / 42)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_ME (64 sommets / 32 faces au lieu de 68 / 34)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_LO (36 sommets / 18 faces au lieu de 40 / 20)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x8/Sign_1x8_HI (112 sommets / 56 faces au lieu de 116 / 58)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x8/Sign_1x8_ME (96 sommets / 48 faces au lieu de 100 / 50)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x8/Sign_1x8_LO (68 sommets / 34 faces au lieu de 72 / 36)"
+     ],
+     "soft": false
+    },
+    {
+     "k": "submesh",
+     "label": "sous-maillage manquant",
+     "n": 36,
+     "ex": [
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_HI (1 sur 2)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_ME (1 sur 2)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_LO (1 sur 2)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_HI (1 sur 2)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_ME (1 sur 2)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_LO (1 sur 2)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_HI (1 sur 2)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_ME (1 sur 2)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_LO (1 sur 2)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x8/Sign_1x8_HI (1 sur 2)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x8/Sign_1x8_ME (1 sur 2)",
+      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x8/Sign_1x8_LO (1 sur 2)"
+     ],
+     "soft": false
+    },
+    {
+     "k": "texture",
+     "label": "texture introuvable",
+     "n": 7,
+     "ex": [
+      "Sky/Sky/Clouds (Clouds:ftx)",
+      "Sky/Sky/Mountains (BackgroundSpace1:ftx)",
+      "Sky/Sky/StarSphere (stars:ftx)",
+      "Sky/Sky/MilkyWay (milkyway:ftx)",
+      "test/Shapes/SwingShipHLod (pirateent02:ftx)",
+      "test/Shapes/SwingShipMLod (shipfbps:ftx)",
+      "test/Shapes/Rhino (rhino:ftx)"
+     ],
+     "soft": false
+    }
+   ]
+  },
+  "sid": {
+   "n": 6014,
+   "ok": 6014,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 6014,
+     "ex": [
+      "Enclosures/Fences/Chain/Chain_Stub/ChainCornerI (unk_44)",
+      "Enclosures/Fences/Chain/Chain_Stub/ChainEdge (unk_44)",
+      "Enclosures/Fences/Chain/Chain_Stub/ChainCorner (unk_44)",
+      "Enclosures/Fences/Chain/Chain_Stub/ChainEnd (unk_44)",
+      "Enclosures/Fences/Chain/Chain_Stub/ChainFull (unk_44)",
+      "Enclosures/Fences/Chain/Chain_Stub/ChainGate (unk_44)",
+      "Enclosures/Fences/Chain/Chain_Stub/ChainViewLeft (unk_44)",
+      "Enclosures/Fences/Chain/Chain_Stub/ChainViewMid (unk_44)",
+      "Enclosures/Fences/Chain/Chain_Stub/ChainViewRight (unk_44)",
+      "Enclosures/Fences/Electric/Electric_Stub/ElectricCornerI (unk_44)",
+      "Enclosures/Fences/Electric/Electric_Stub/ElectricEdge (unk_44)",
+      "Enclosures/Fences/Electric/Electric_Stub/ElectricCorner (unk_44)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "snd": {
+   "n": 587,
+   "ok": 587,
+   "rule": ".wav : canaux, fréquence, bits, octets et boucle de l’en-tête",
+   "issues": []
+  },
+  "spl": {
+   "n": 10360,
+   "ok": 10360,
+   "rule": "écrite dans un JSON de piste / manège avec ses nœuds",
+   "issues": []
+  },
+  "ssk": {
+   "n": 1014,
+   "ok": 1014,
+   "rule": ".glb : textures, images, animations de tête",
+   "issues": []
+  },
+  "sta": {
+   "n": 89,
+   "ok": 89,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": []
+  },
   "svd": {
    "n": 6352,
-   "ok": 6142,
+   "ok": 6143,
+   "rule": ".glb : textures, images, animations ban",
    "issues": [
     {
      "k": "engine",
      "label": "texture du moteur (dans aucun OVL, pas un manque)",
      "n": 145,
      "ex": [
-      "Path/Enzo/Enzo_Slope/Enzo_Slope.glb (chrome:ftx)",
-      "Path/Enzo/Enzo_Turn_L_B/Enzo_Turn_L_B.glb (chrome:ftx)",
-      "Path/Enzo/Enzo_Straight_B/Enzo_Straight_B.glb (chrome:ftx)",
-      "Path/Enzo/Enzo_Turn_T_B/Enzo_Turn_T_B.glb (chrome:ftx)",
-      "Path/Enzo/Enzo_Slope_Straight_left/Enzo_Slope_Straight_left.glb (chrome:ftx)",
-      "Path/Enzo/Enzo_Slope_Straight_Right/Enzo_Slope_Straight_Right.glb (chrome:ftx)",
-      "Path/Enzo/Enzo_Turn_T_C/Enzo_Turn_T_C.glb (chrome:ftx)",
-      "Path/Enzo/Enzo_Slope_Straight/Enzo_Slope_Straight.glb (chrome:ftx)",
-      "Path/Enzo/Enzo_Turn_U/Enzo_Turn_U.glb (chrome:ftx)",
-      "Path/Enzo/Enzo_Turn_L_A/Enzo_Turn_L_A.glb (chrome:ftx)",
-      "Path/Enzo/Enzo_Straight_A/Enzo_Straight_A.glb (chrome:ftx)",
-      "Path/Enzo/Enzo_Turn_T_A/Enzo_Turn_T_A.glb (chrome:ftx)"
+      "Cars/CoasterCars/Dingy/Dingy/Dingy.glb (watermask:ftx)",
+      "Cars/CoasterCars/WaterCoaster/WaterCoaster/WaterCoaster.glb (watermask:ftx)",
+      "Cars/TrackedRideCars/BumperBoats/BumperBoats/BumperBoats.glb (watermask:ftx)",
+      "Cars/TrackedRideCars/Canoe/Canoe/Canoe.glb (watermask:ftx)",
+      "Cars/TrackedRideCars/CrocLog/CrocLog/CrocLog.glb (watermask:ftx)",
+      "Cars/TrackedRideCars/GoldPanningRapids/GoldPanningRapids/GoldPanningRapids.glb (watemask:ftx)",
+      "Cars/TrackedRideCars/LogFlume/LogFlume/LogFlume.glb (watermask:ftx)",
+      "Cars/TrackedRideCars/OrcaWhale/OrcaWhale/OrcaWhale.glb (watermask:ftx)",
+      "Cars/TrackedRideCars/ProBowlRubberRing/ProBowlRubberRing/probowlrubberring.glb (watermask:ftx)",
+      "Cars/TrackedRideCars/RaftSlide/RaftSlide/raftslide.glb (watermask:ftx)",
+      "Cars/TrackedRideCars/RapidRiver/RapidRiver/RapidRiver.glb (watermask:ftx)",
+      "Cars/TrackedRideCars/RaptorRider/RaptorRider/RaptorRider.glb (handlebars:ftx)"
      ],
      "soft": true
     },
@@ -50,41 +735,208 @@
      "label": "animations ban absentes",
      "n": 82,
      "ex": [
-      "Cars/TrackedRideCars/MiniatureRailwayCarriageUnCovered/MiniatureRailwayCarriageUnCovered/MiniatureRailwayCarriageUncoveredCarriage.glb",
-      "Cars/TrackedRideCars/MiniatureRailwayCarriageUnCovered/MiniatureRailwayCarriageUnCovered/MiniatureRailwayCarriageUncoveredTender.glb",
-      "Cars/TrackedRideCars/MiniatureRailwayCarriageUnCovered/MiniatureRailwayCarriageUnCovered/link.glb",
-      "Cars/TrackedRideCars/AmericanSteamTrain/AmericanSteamTrain/AmericanSteamTrainCarriage.glb",
-      "Cars/TrackedRideCars/AmericanSteamTrain/AmericanSteamTrain/AmericanSteamTrainTender.glb",
-      "Cars/TrackedRideCars/AmericanSteamTrain/AmericanSteamTrain/link.glb",
-      "Cars/TrackedRideCars/SkiLift/SkiLift/SkiLiftCarBogey.glb",
-      "Cars/TrackedRideCars/StreamlineSpaceMonorail/StreamlineSpaceMonorail/StreamlineSpaceMonorailLink.glb",
-      "Cars/TrackedRideCars/MiniatureRailwayCarriageCovered/MiniatureRailwayCarriageCovered/MiniatureRailwayCarriageCoveredCarriage.glb",
-      "Cars/TrackedRideCars/MiniatureRailwayCarriageCovered/MiniatureRailwayCarriageCovered/MiniatureRailwayCarriageCoveredTender.glb",
-      "Cars/TrackedRideCars/MiniatureRailwayCarriageCovered/MiniatureRailwayCarriageCovered/link.glb",
-      "Cars/TrackedRideCars/StreamlinedMono/StreamlinedMono/MonoLink.glb"
-     ],
-     "soft": false
-    },
-    {
-     "k": "texture",
-     "label": "texture introuvable",
-     "n": 1,
-     "ex": [
-      "Cars/TrackedRideCars/LargeRiverRaft/LargeRiverRaft/LargeRiverRaft.glb (shiny:ftx)"
+      "Cars/CoasterCars/AirPoweredRC/AirPoweredRC/AirPoweredRC.glb",
+      "Cars/CoasterCars/Alien/Alien/AlienWheelset2.glb",
+      "Cars/CoasterCars/Alien/Alien/AlienAxelRear.glb",
+      "Cars/CoasterCars/Alien/Alien/AlienAxel.glb",
+      "Cars/CoasterCars/Alien/Alien/AlienWheelset.glb",
+      "Cars/CoasterCars/Arrows/Arrows/ArrowsRearCar.glb",
+      "Cars/CoasterCars/ArrowsSpace/ArrowsSpace/ArrowsSpaceRearCar.glb",
+      "Cars/CoasterCars/ArrowsSpace/ArrowsSpace/SpaceAxel.glb",
+      "Cars/CoasterCars/BallCoaster/BallCoaster/Bogey.glb",
+      "Cars/CoasterCars/BallCoaster/BallCoaster/FrontCar.glb",
+      "Cars/CoasterCars/BoosterBike/BoosterBike/BoosterBikeLink.glb",
+      "Cars/CoasterCars/CrazyPumpkin/CrazyPumpkin/CrazyPumpkinBase.glb"
      ],
      "soft": false
     }
    ]
   },
-  "mms": {
-   "n": 798,
-   "ok": 798,
+  "ter": {
+   "n": 38,
+   "ok": 38,
+   "rule": "enregistrement .terrain.json complet",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 38,
+     "ex": [
+      "terrain/CT/Terrain_CT/Terrain_26 (unk)",
+      "terrain/CT/Terrain_CT/Terrain_27 (unk)",
+      "terrain/CT/Terrain_CT/Terrain_28 (unk)",
+      "terrain/CT/Terrain_CT/Terrain_29 (unk)",
+      "terrain/CT/Terrain_CT/Terrain_30 (unk)",
+      "terrain/CT/Terrain_CT/Terrain_31 (unk)",
+      "terrain/RCT3/Terrain_RCT3/Terrain_00 (unk)",
+      "terrain/RCT3/Terrain_RCT3/Terrain_01 (unk)",
+      "terrain/RCT3/Terrain_RCT3/Terrain_02 (unk)",
+      "terrain/RCT3/Terrain_RCT3/Terrain_03 (unk)",
+      "terrain/RCT3/Terrain_RCT3/Terrain_04 (unk)",
+      "terrain/RCT3/Terrain_RCT3/Terrain_05 (unk)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "tex": {
+   "n": 786,
+   "ok": 786,
+   "rule": ".tga à la taille de la page (FlicHeader)",
+   "issues": [
+    {
+     "k": "rendertarget",
+     "label": "cible de rendu sans page (rien à extraire)",
+     "n": 17,
+     "ex": [
+      "Characters/DummyTexture/Dummy",
+      "Lights/Lights/FullscreenModulateX2",
+      "Lights/Lights/FullscreenFadeToBlack",
+      "Main/DrawSolidColour",
+      "Main/DrawSolidColourOpaque",
+      "Main/GUIRendererColour",
+      "Main/GUIRendererBitmap",
+      "Main/GUIRendererZMask",
+      "Main/TerrainGrid2StageDummy",
+      "Main/TerrainDebug",
+      "Main/TerrainDetailAndLightmap",
+      "test/Shapes/White"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "tks": {
+   "n": 3805,
+   "ok": 0,
+   "rule": "section du .tracks.json, connexions = OVL, pas de unk*",
+   "issues": [
+    {
+     "k": "unk",
+     "label": "champ unk* que la doc ne décrit pas",
+     "n": 3805,
+     "ex": [
+      "tracks/coasters/Track1/Track1/Photosection (unk18)",
+      "tracks/coasters/Track1/Track1/Medcurve (unk18)",
+      "tracks/coasters/Track1/Track1/Stationmiddle (unk18)",
+      "tracks/coasters/Track1/Track1/StationmiddleFreeFall (unk18)",
+      "tracks/coasters/Track1/Track1/Straight (unk18)",
+      "tracks/coasters/Track1/Track1/Straight2tiltleft (unk18)",
+      "tracks/coasters/Track1/Track1/Straight2tiltright (unk18)",
+      "tracks/coasters/Track1/Track1/Straight2vertical (unk18)",
+      "tracks/coasters/Track1/Track1/Straight2verticalFreeFall (unk18)",
+      "tracks/coasters/Track1/Track1/Straightbrakes (unk18)",
+      "tracks/coasters/Track1/Track1/StraightFreeFall (unk18)",
+      "tracks/coasters/Track1/Track1/Tilt (unk18)"
+     ],
+     "soft": false
+    }
+   ]
+  },
+  "trr": {
+   "n": 121,
+   "ok": 121,
+   "rule": ".ride.json avec toutes les pièces",
    "issues": []
   },
-  "ssk": {
-   "n": 1014,
-   "ok": 1014,
+  "txt": {
+   "n": 38728,
+   "ok": 38728,
+   "rule": "chaîne du .txt.json = texte UTF-16 de l’OVL ; mêmes symboles dans les 3 langues",
    "issues": []
+  },
+  "vwg": {
+   "n": 1,
+   "ok": 1,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 1,
+     "ex": [
+      "Enclosures/Fences/Fences/ViewingGallery (attraction.unk_3C)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "wad": {
+   "n": 41,
+   "ok": 41,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 41,
+     "ex": [
+      "Cars/TrackedRideCars/Elephant/elephant_anims/Elephant (unk_18)",
+      "WildAnimals/Camel/Camel_anims/AdultCamel (unk_18)",
+      "WildAnimals/Camel/Camel_anims/BabyCamel (unk_18)",
+      "WildAnimals/chimp/chimp_anims/adultchimp (unk_18)",
+      "WildAnimals/chimp/chimp_anims/babychimp (unk_18)",
+      "WildAnimals/elephant/elephant_anims/Elephant (unk_18)",
+      "WildAnimals/elephant/elephant_anims/BabyElephant (unk_18)",
+      "WildAnimals/giraffe/giraffe_anims/giraffe (unk_18)",
+      "WildAnimals/giraffe/giraffe_anims/babygiraffe (unk_18)",
+      "WildAnimals/gorilla/Gorilla_anims/malegorilla (unk_18)",
+      "WildAnimals/gorilla/Gorilla_anims/femalegorilla (unk_18)",
+      "WildAnimals/gorilla/Gorilla_anims/babygorilla (unk_18)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "wai": {
+   "n": 7,
+   "ok": 7,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 7,
+     "ex": [
+      "WildAnimals/Items/Items/enrichball (unk_04)",
+      "WildAnimals/Items/Items/enrichbox (unk_04)",
+      "WildAnimals/Items/Items/enrichdummy (unk_04)",
+      "WildAnimals/Items/Items/enrichicemango (unk_04)",
+      "WildAnimals/Items/Items/enrichicemeat (unk_04)",
+      "WildAnimals/Items/Items/enrichrock (unk_04)",
+      "WildAnimals/Items/Items/enrichtire (unk_04)"
+     ],
+     "soft": true
+    }
+   ]
+  },
+  "was": {
+   "n": 22,
+   "ok": 22,
+   "rule": "enregistrement dans le .data.json, pas de unk* non documenté",
+   "issues": [
+    {
+     "k": "unk_doc",
+     "label": "champ unk* sans lecteur dans le jeu (documenté, pas un manque)",
+     "n": 22,
+     "ex": [
+      "Cars/TrackedRideCars/Elephant/Elephant/elephant (adult_male.unk_14)",
+      "WildAnimals/WildAnimals/grizzly (adult_male.unk_14)",
+      "WildAnimals/WildAnimals/Ostrich (adult_male.unk_14)",
+      "WildAnimals/WildAnimals/Polar (adult_male.unk_14)",
+      "WildAnimals/WildAnimals/lion (adult_male.unk_14)",
+      "WildAnimals/WildAnimals/tiger (adult_male.unk_14)",
+      "WildAnimals/WildAnimals/Panther (adult_male.unk_14)",
+      "WildAnimals/WildAnimals/Leopard (adult_male.unk_14)",
+      "WildAnimals/WildAnimals/giraffe (adult_male.unk_14)",
+      "WildAnimals/WildAnimals/rhino (adult_male.unk_14)",
+      "WildAnimals/WildAnimals/elephant (adult_male.unk_14)",
+      "WildAnimals/WildAnimals/horse (adult_male.unk_14)"
+     ],
+     "soft": true
+    }
+   ]
   }
- }
+ },
+ "errors": null
 }

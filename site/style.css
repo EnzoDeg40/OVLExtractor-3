@@ -273,6 +273,7 @@ td.complete b.ok { color: var(--c-decoded); }
 td.complete b.short { color: var(--c-unknown); }
 td.complete small { display: block; }
 td.complete .muted { color: var(--muted); }
+td.complete small.rule { font-size: 11px; max-width: 28ch; margin-top: 2px; }
 td.complete details.lack { margin-top: 4px; font-size: 12px; }
 td.complete details.lack summary { cursor: pointer; }
 td.complete details.lack ul { margin: 4px 0 0; padding-left: 16px; max-width: 420px; }

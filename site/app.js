@@ -139,13 +139,19 @@
     stack.setAttribute('aria-label', CATS.slice(0, 4).map((c, i) => `${c.label} ${pct(t[i], total)}`).join(', '));
     stack.replaceChildren(...CATS.slice(0, 4).filter((c, i) => t[i]).map((c) =>
       h('i', { class: `h-${c.hue} ${c.shape}`, style: `flex:${t[CATS.indexOf(c)]} 0 0`, title: `${c.label} : ${pct(t[CATS.indexOf(c)], total)}` })));
-    // Complete: the share of checked .glb files that miss nothing (site/complete.py).
-    const checked = Object.entries(SITE.tags).filter(([, v]) => v.c);
+    // Complete: the share of checked resources whose output misses nothing (site/complete.py).
+    const checked = Object.entries(SITE.tags).filter(([, v]) => v.c && v.c.n);
     const cn = checked.reduce((a, [, v]) => a + v.c.n, 0);
     const cok = checked.reduce((a, [, v]) => a + v.c.ok, 0);
+    const unchecked = Object.entries(SITE.tags).filter(([, v]) => !v.c).map(([k]) => k);
     $('#complete-note').textContent = cn
-      ? `Complet : ${pct(cok, cn)} des ${int(cn)} .glb contrôlés (${checked.map(([k]) => k).join(', ')}) ne manquent de rien — textures, animations, images. « Extrait » dit seulement qu'un extracteur écrit la ressource ; les autres types ne sont pas encore contrôlés.`
+      ? `Complet : ${pct(cok, cn)} des ${int(cn)} ressources contrôlées (${checked.length} types) ne manquent de rien — chaque sortie comparée aux octets de l'OVL : tailles d'image, durées de son, textes, sommets, champs. « Extrait » dit seulement qu'un extracteur écrit la ressource.${unchecked.length ? ` Non contrôlés : ${unchecked.join(', ')}.` : ''}`
       : 'Complet : aucun contrôle des sorties (lancer site/complete.py après une extraction complète).';
+    if (SITE.errors) {
+      const other = Object.entries(SITE.errors.other || {}).map(([t, d]) => `${t} ${int(d.n)}`).join(', ');
+      $('#complete-note').textContent += ` Extraction complète : ${SITE.errors.batch || '?'}` +
+        (SITE.errors.failed ? ` — erreurs de l'extracteur dans la colonne Complet de chaque type${other ? ` (hors types : ${other})` : ''}.` : ', aucune erreur de l\'extracteur.');
+    }
     const noneCount = pairCat.filter((c) => c === 4).length;
     $('#legend tbody').replaceChildren(...CATS.map((c, i) =>
       h('tr', {},
@@ -315,17 +321,27 @@
 
   // --- resource types ------------------------------------------------------
   // What site/complete.py found by opening every .glb: complete share, then each lack with examples.
-  function completeCell(c) {
-    if (!c) return h('small', { class: 'muted', text: 'non contrôlé' });
-    const share = c.n ? c.ok / c.n : 0;
+  function errorsBox(x) {
+    return h('details', { class: 'lack', onclick: (e) => e.stopPropagation() },
+      h('summary', { text: `${int(x.n)} · erreur(s) de l'extracteur` }),
+      h('ul', {}, x.ex.map((e) => h('li', { class: 'mono', text: e }))));
+  }
+
+  function completeCell(c, x) {
+    if (!c) return x ? h('div', {}, h('small', { class: 'muted', text: 'non contrôlé' }), errorsBox(x))
+      : h('small', { class: 'muted', text: 'non contrôlé' });
+    if (!c.n) return h('small', { class: 'muted', text: c.rule || 'rien à extraire' });
+    const share = c.ok / c.n;
     const box = h('div', {},
       h('b', { class: share === 1 ? 'ok' : 'short', text: pct(c.ok, c.n) }),
-      h('small', { text: `${int(c.ok)} / ${int(c.n)} .glb` }));
+      h('small', { text: `${int(c.ok)} / ${int(c.n)} ressources` }),
+      c.rule ? h('small', { class: 'muted rule', text: c.rule }) : null);
     for (const i of c.issues) {
       box.append(h('details', { class: i.soft ? 'lack soft' : 'lack', onclick: (e) => e.stopPropagation() },
         h('summary', { text: `${int(i.n)} · ${i.label}` }),
         h('ul', {}, i.ex.map((x) => h('li', { class: 'mono', text: x })))));
     }
+    if (x) box.append(errorsBox(x));
     return box;
   }
 
@@ -346,7 +362,7 @@
           r.meaning ? h('small', { text: r.meaning }) : null,
           r.registry ? h('small', { class: 'registry', text: `Registre : ${r.registry}` }) : null),
         h('td', {}, chip(r.st)),
-        h('td', { class: 'complete' }, completeCell(r.c)),
+        h('td', { class: 'complete' }, completeCell(r.c, r.x)),
         h('td', { class: 'num', text: int(r.n) }),
         h('td', { class: 'num', text: int(r.files) }),
         h('td', { class: 'src' }, (r.ev || []).map(sourceLink)))));
