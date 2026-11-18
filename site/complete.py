@@ -58,7 +58,9 @@ and, without counting it against the resource:
     engine      the material names a texture that is in no OVL of the
                 install and that the engine does not make either (lim_hi,
                 5default, station, lightsphere): a dangling reference of the
-                game's own data, the game has no image for it either. A
+                game's own data, the game has no image for it either and
+                never finishes loading the mesh (docs §12.3; the .mtl says
+                `# dead:`, the glb extras.dead_reference). A
                 material whose txs style never samples its texture
                 (SIOpaqueChrome draws ChromeEnvMap, SIWater the sky cubemap,
                 SIFillZ only depth: chrome / siwater / fakeglass / watermask
@@ -128,7 +130,7 @@ LABELS = {
     'anim': 'animations ban absentes',
     'head': 'tête sans animation',
     'missing': 'aucun .glb écrit',
-    'engine': 'texture dans aucun OVL ni faite par le moteur (référence morte du jeu, pas un manque)',
+    'engine': 'référence morte du jeu : texture dans aucun OVL ni faite par le moteur ; le jeu ne finit jamais de charger ce maillage (pas un manque)',
     'skeleton': 'squelette sans géométrie (pivot / bogie / attelage de wagon : bsh à 0 sommet)',
     'void': 'visuel vide (shs à 0 sommet ni os : pièces *joined_r de Track34, bogies, proxy invisible)',
     'billboard': 'billboard seul (quad texturé tourné vers la caméra, LOD type 4)',

@@ -465,6 +465,12 @@ bool process_mesh(const OvlParser& parser,
         else if (slot.runtime)   // the sub-mesh's textureFlags (docs §8.3)
             mtl << "# runtime: " << slot.runtime << " (" << slot.ftx_symbol
                 << " is a placeholder: the game binds the texture at run time)\n";
+        else if (!slot.resolved && !slot.ftx_symbol.empty() && ctx.texture_index)
+            // In no OVL of the install (docs §12.3): the game's ResolveSymbols
+            // never fills it, so the shape's loader never reaches 0 and the
+            // game never finishes loading this mesh. Nothing to export.
+            mtl << "# dead: " << slot.ftx_symbol
+                << " (in no OVL of the install: the game never resolves it nor finishes loading this shape)\n";
         else if (!slot.resolved && !slot.ftx_symbol.empty())
             mtl << "# unresolved: " << slot.ftx_symbol
                 << " (not in texture index)\n";

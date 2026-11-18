@@ -1,5 +1,5 @@
 {
- "output": "/private/tmp/claude-501/-Users-enzo-dev-rct3/8e5e3983-df37-47f5-a482-a8dd8d873209/scratchpad/all",
+ "output": "/private/tmp/claude-501/-Users-enzo-dev-rct3/10bd1de5-d371-44a0-86ac-34f77c4533c2/scratchpad/all",
  "tags": {
   "anr": {
    "n": 96,
@@ -62,7 +62,7 @@
     },
     {
      "k": "engine",
-     "label": "texture dans aucun OVL ni faite par le moteur (référence morte du jeu, pas un manque)",
+     "label": "référence morte du jeu : texture dans aucun OVL ni faite par le moteur ; le jeu ne finit jamais de charger ce maillage (pas un manque)",
      "n": 2,
      "ex": [
       "Cars/CoasterCars/PenguinBobSleigh/PenguinBobSleigh/PenguinBobLowLod (Penguin2:ftx)",
@@ -467,7 +467,7 @@
     },
     {
      "k": "engine",
-     "label": "texture dans aucun OVL ni faite par le moteur (référence morte du jeu, pas un manque)",
+     "label": "référence morte du jeu : texture dans aucun OVL ni faite par le moteur ; le jeu ne finit jamais de charger ce maillage (pas un manque)",
      "n": 12,
      "ex": [
       "Enclosures/Shelters/CattleShelter/CattleShelter_data/Proxy (5default:ftx)",
@@ -604,7 +604,7 @@
     },
     {
      "k": "engine",
-     "label": "texture dans aucun OVL ni faite par le moteur (référence morte du jeu, pas un manque)",
+     "label": "référence morte du jeu : texture dans aucun OVL ni faite par le moteur ; le jeu ne finit jamais de charger ce maillage (pas un manque)",
      "n": 4,
      "ex": [
       "tracks/coasters/Track11/LaunchStation_data/LaunchStation.glb (station:ftx)",

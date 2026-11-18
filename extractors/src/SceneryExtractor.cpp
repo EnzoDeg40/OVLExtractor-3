@@ -160,6 +160,9 @@ public:
     AssetSource(const OvlParser& local, const TextureIndex* index, const int* recolor = nullptr)
         : local_(local), index_(index), recolor_(recolor) {}
 
+    // Lookups go through the whole install (an index with its assets root).
+    bool has_index() const { return index_ && !index_->assets_root().empty(); }
+
     const DecodedTex& texture(const std::string& symbol_with_tag) {
         std::string key = lower(symbol_with_tag);
         auto it = textures_.find(key);
@@ -548,7 +551,13 @@ private:
         if (unused) ex << ",\"texture_unused\":true";   // the style never samples the ftx
         if (runtime) ex << ",\"runtime_texture\":" << jstr(runtime);   // advert / terrain / cliff
         if (t && t->ok && t->recolorable) ex << ",\"recolorable\":" << t->recolorable;
-        if (t && !t->ok) ex << ",\"unresolved\":true";
+        if (t && !t->ok) {
+            ex << ",\"unresolved\":true";
+            // Searched through the whole install and in no OVL: a dangling
+            // reference of the game's data (docs §12.3), the game never
+            // finishes loading the shape either.
+            if (tex_.has_index()) ex << ",\"dead_reference\":true";
+        }
         if (!txs.empty() && !style) ex << ",\"style_unknown\":true";
         std::string se = txs_style_extras(style);
         if (!se.empty()) ex << ",\"style\":" << se;

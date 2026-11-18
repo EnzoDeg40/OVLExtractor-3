@@ -1140,6 +1140,32 @@ the game does with each:
 the green splat); nothing shows that the four dangling names fall back to it,
 so it is not substituted.
 
+**Dangling references, all of them.** The meshes exported as `.obj` add three
+names to the four above, all on low LODs: `Penguin2` (PenguinBobLowLod),
+`multi` (JeepMLOD), `128DivingSuit` (DivingSuitULLOD); `station` is on every
+LOD of both LaunchStations (Track11, Track59), `5default` on the Rhino and
+Cattle shelter proxies, `lim_hi` on Track33's half loops. What the game does
+with them:
+
+- Each name is only in the OVL that references it (raw search of every OVL
+  for the NUL-delimited symbol), and its hash (`FUN_100275be5`) matches no
+  ftx / tex symbol of the install, so the lookup's "one entry with this hash
+  is returned without comparing the name" shortcut cannot pick another
+  texture either.
+- `ResolveSymbols` (`FUN_1002051ba`, decompile/mac/ovl/ovl_symbols.h) leaves
+  an unfound reference at 0 and its loader's wait counter above 0; the
+  handler's ready callback (`vt[0x30]`) runs only when it reaches 0. The
+  shape never finishes loading.
+- In game (ovlshadow with `RCT3_OVLSHADOW_UNRES`, 2026-11-18): after start-up
+  `Lights` is loaded and `Lightsphere:ftx` is still unresolved, its loader
+  waiting on 1. (The other pairs are loaded on demand, not at start-up.)
+
+So the game has no image for them and never draws those meshes; there is
+nothing to recover. The extractor says so instead of leaving a silent hole:
+the `.mtl` writes `# dead: X:ftx (…)` (`# unresolved:` stays for a run
+without `--texture-index`), the glb material `extras.dead_reference`, and
+`site/complete.py` lists them as « référence morte », not as a gap.
+
 
 ## 13. Other structures recovered from rct3dump (for future work)
 
