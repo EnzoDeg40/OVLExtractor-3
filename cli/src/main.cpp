@@ -92,11 +92,13 @@ int do_extract_simple(const ovl::OvlParser& p,
                       bool overwrite,
                       bool verbose,
                       const char* label,
-                      const char* unit) {
+                      const char* unit,
+                      const ovl::TextureIndex* texture_index = nullptr) {
     Extractor ex;
     ovl::ExtractContext ctx;
     ctx.output_dir = out_dir;
     ctx.overwrite = overwrite;
+    ctx.texture_index = texture_index;
     std::string prefix = std::string("[") + label + "] ";
     if (verbose) {
         ctx.log = [prefix](std::string_view m) { std::cerr << prefix << m << "\n"; };
@@ -331,7 +333,7 @@ int process_one(const std::filesystem::path& input,
     }
     if (a.people) {
         rc |= do_extract_simple<ovl::PeopleExtractor>(parser, out_dir, a.overwrite, a.verbose,
-                                                      "people", "file(s)");
+                                                      "people", "file(s)", a.texture_index);
         did_anything = true;
     }
     if (a.data) {

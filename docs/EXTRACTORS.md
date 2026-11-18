@@ -345,7 +345,8 @@ OVL pair:
    Z-mirrored geometry, one material per `(ftx, txs)` with `alphaMode`
    from the txs class, textures decoded from wherever they live (same OVL
    pair first, then the global index — needs `--texture-index` +
-   `--assets-root`) and embedded as PNG, a skin + one glTF animation per
+   `--assets-root`; a name given as `X:ftx` that only exists as `X:tex`,
+   as the sky's, is read as that `tex`) and embedded as PNG, a skin + one glTF animation per
    `ban` for skinned LODs.
 4. Write `<svd>.glb`, plus `<svd>_<mesh>.glb` for each other LOD with
    `--all-lods`, and the `<svd>.json` manifest (LODs, distances, counts,
@@ -437,7 +438,12 @@ becomes morph targets (one per keyframe) with one glTF animation per morph
 (sparse `weights` channels), an `ssk` head becomes a rigidly skinned mesh on
 its `sal` bones with one glTF animation per `san` (format doc §20.6). The
 part's `tex` is embedded when it is in the pair or in a pair it references,
-upright, its UVs on palette cell 0 (top-left). A whole-folder run over
+upright, its UVs on palette cell 0 (top-left). Otherwise it is looked up in
+the global index (`--texture-index` + `--assets-root`: a guest's legs on
+another type's skin, `TF05_Skin`), and the staff uniforms
+(`MaintenanceUniforms_Lower`…), which no reference leads to because the game
+loads them on its own, in `StaffUniforms/Standard/Uniforms` found by walking
+up from the pair's folder. A whole-folder run over
 `Characters/` (598 pairs) writes 1 799 meshes (785 morph, 1 012 skinned
 heads, 69 548 + head animations) with no error.
 `scripts/place_people.py` parents a person's parts to the `vendor` bone of a

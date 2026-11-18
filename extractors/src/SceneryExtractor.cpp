@@ -170,6 +170,18 @@ public:
             t.source = where;
             return t.ok;
         });
+        // A few shapes name as `X:ftx` a texture that only exists as `X:tex`
+        // (the sky's milkyway / stars / clouds, test ships): same pixels.
+        const std::string ftx = ":ftx";
+        if (!t.ok && key.size() > ftx.size() && key.compare(key.size() - ftx.size(), ftx.size(), ftx) == 0) {
+            std::string as_tex = symbol_with_tag.substr(0, symbol_with_tag.size() - ftx.size()) + ":tex";
+            locate(as_tex, [&](const OvlParser& p, const LinkedRef& ref, const std::string& where) {
+                t.ok = TextureExtractor::decode_linked_bgra(p, ref.side, ref.index, t.w, t.h,
+                                                            t.bgra, &t.has_alpha, &t.recolorable, recolor_);
+                t.source = where;
+                return t.ok;
+            });
+        }
         return t;
     }
 

@@ -5,6 +5,7 @@
 #include "ovl/extract/GltfWriter.hpp"
 #include "ovl/extract/ShapeReader.hpp"
 #include "ovl/extract/TextureExtractor.hpp"
+#include "ovl/extract/TextureIndex.hpp"
 
 #include <array>
 #include <cctype>
@@ -228,7 +229,7 @@ std::vector<std::filesystem::path> referenced_pairs(const OvlParser& parser) {
 // upright (docs §4.3).
 class Textures {
 public:
-    explicit Textures(const OvlParser& parser) : parser_(parser) {}
+    Textures(const OvlParser& parser, const TextureIndex* index) : parser_(parser), index_(index) {}
     int image(gltf::Scene& sc, const std::string& tex) {
         if (tex.empty()) return -1;
         const OvlParser* owner = &parser_;
@@ -238,6 +239,15 @@ public:
             for (const auto& other : refs_) {
                 ref = find_linked(*other, tex + ":tex");
                 if (ref) { owner = other.get(); break; }
+            }
+        }
+        if (!ref) {
+            // Staff uniforms (MaintenanceUniforms_Lower…) are in a pair the game
+            // loads on its own, StaffUniforms/Standard/Uniforms: no reference
+            // leads there. The texture index finds it, else the install's copy.
+            for (const auto& other : global_pairs(tex)) {
+                ref = find_linked(*other, tex + ":tex");
+                if (ref) { owner = other; break; }
             }
         }
         if (!ref) return -1;
@@ -268,9 +278,34 @@ private:
             refs_.push_back(std::move(p));
         }
     }
+    std::vector<const OvlParser*> global_pairs(const std::string& tex) {
+        std::vector<std::filesystem::path> paths;
+        if (index_ && !index_->assets_root().empty())
+            if (const auto* e = index_->lookup(lower(tex + ":tex")))
+                paths.push_back(index_->resolve_ovl_path(*e));
+        auto dir = std::filesystem::path(parser_.side(OvlSide::Common).ovlname).parent_path();
+        for (; !dir.empty() && dir != dir.parent_path(); dir = dir.parent_path()) {
+            auto u = dir / "StaffUniforms" / "Standard" / "Uniforms.common.ovl";
+            if (std::filesystem::exists(u)) { paths.push_back(u); break; }
+        }
+        std::vector<const OvlParser*> out;
+        for (const auto& path : paths) {
+            auto key = path.lexically_normal().string();
+            auto it = globals_.find(key);
+            if (it == globals_.end()) {
+                auto p = std::make_unique<OvlParser>();
+                try { p->parse(key); } catch (...) { p.reset(); }
+                it = globals_.emplace(key, std::move(p)).first;
+            }
+            if (it->second) out.push_back(it->second.get());
+        }
+        return out;
+    }
     const OvlParser& parser_;
+    const TextureIndex* index_;
     bool loaded_ = false;
     std::vector<std::unique_ptr<OvlParser>> refs_;
+    std::map<std::string, std::unique_ptr<OvlParser>> globals_;
 };
 
 // One-mesh .glb. Positions mirrored on Z (Direct3D → glTF, as SceneryExtractor
@@ -662,7 +697,7 @@ ExtractResult PeopleExtractor::extract(const OvlParser& parser, const ExtractCon
     }
 
     // ---- one .glb per mesh
-    Textures textures(parser);
+    Textures textures(parser, ctx.texture_index);
     auto texture_of = [&](const std::string& mesh) {
         auto it = mesh_texture.find(lower(mesh));
         return it == mesh_texture.end() ? std::string() : it->second;
