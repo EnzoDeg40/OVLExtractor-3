@@ -2213,11 +2213,18 @@ their name (nearest one used, marked `?` in the script). Each riding pose has
 `…In`, `…Wait`, `…Out` and `HandsUp…`/`CoverEyes…`/`GeForce…` variants.
 
 **Queues have no marker.** A queue tile is a `PathQueue` with a `QueueLine`
-(persistent, §21.2); every guest has a `PathOffset` (vector3, Person +0x100
-Win, lateral spread on paths) and a `RideQueueOffset` (float32, Mac Person
-+0x428, Win +0x2D8). A queued guest stands on the tile's centre line. The
-spacing between queued guests was not found (no constant read yet):
-`place_guests.py queue` uses 0.9 m (`--spacing`). The `qtd` `Straight` piece
+(persistent, §21.2). Measured on the guests the campaign parks were saved with
+(`Campaigns/Base/**.dat`, read with `rct3_saves`: Person `WorldMatrix` Mac
++0x78, `State` +0x240, `RideQueueOffset` +0x428 / Win +0x2D8): the 442 guests
+in `State` 7 / `SubState` 2 (queueing, `QueueingTime` > 0) stand **0.30 m
+apart along the line** (from each guest to the nearest one ahead facing the
+same way: 208 of 361 pairs at 0.300 ± 0.005, median 0.29999563; the others
+are walking up) and each is **shifted sideways by its `RideQueueOffset`**,
+drawn uniformly in [−1, 1] m (lateral distance from the tile's centre line =
+−`RideQueueOffset` for a guest facing +X), so neighbours are ~0.6 m apart and
+the line looks staggered. Guests not in a queue keep 0 or 0.8 there.
+`place_guests.py queue` does the same (`--spacing 0.3 --lateral 1.0`). The
+`qtd` `Straight` piece
 runs along its own **X**: its x = ±2 faces are the joints (a 1 % strip of the
 texture), its z = ±2 faces the visible green skirts. Open: which side of the
 `StandardEntrance` tile the queue joins (the turnstile `gate`, z +1.49, stands
@@ -2243,7 +2250,7 @@ accessors compacted: ~0.4 MB a guest instead of ~15 MB), palettes are
 `scripts/blender_render_guests.py` binds each person's action to its objects
 and renders (checked: IceCreamStall vendor `TakeMoney` + 4 customers,
 WoodenCoaster car with 4 riders in `RideSitBarLoop`, a 3-tile QueueSet1 line of
-11 guests in `QIdle` behind one paying with `HandTicket`).
+29 guests in `QIdle` behind one paying with `HandTicket`).
 
 
 ## 21. Data-only types (`--types data`)

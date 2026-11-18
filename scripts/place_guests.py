@@ -455,7 +455,7 @@ def cmd_queue(a, people, rng):
 
     The entrance's `peep01` (the guest paying, facing the booth at -Z) is put on the queue's
     centre line (x = 0); the queue tiles follow it along +Z and every queued guest stands on the
-    centre line (a queued guest has no lateral PathOffset), facing the head of the queue."""
+    centre line plus its RideQueueOffset, facing the head of the queue."""
     piece = Path(a.pieces) / "Straight.glb"
     host = {"asset": {"version": "2.0", "generator": "place_guests.py queue"},
             "scene": 0, "scenes": [{"nodes": []}], "nodes": [], "bufferViews": [], "accessors": []}
@@ -488,8 +488,10 @@ def cmd_queue(a, people, rng):
         g = parse_guest(f"{pool[k % len(pool)]}:{a.anim or 'Q-Idle'}", people, rng)
         parts, played = load_guest_parts(g, people, g["anim"], f"guest{k}")
         # identity = facing -Z, like peep01 and the stall vendor (§8.6)
-        groups.append(attach(host, hbin, None, parts, f"guest{k}", {"translation": [0.0, 0.0, z]}))
-        print(f"  guest{k} in queue at z={z:.2f}: {describe(g)}, {played}")
+        # RideQueueOffset: lateral offset from the centre line, uniform in [-1, 1] m (§20.7)
+        x = rng.uniform(-a.lateral, a.lateral)
+        groups.append(attach(host, hbin, None, parts, f"guest{k}", {"translation": [x, 0.0, z]}))
+        print(f"  guest{k} in queue at z={z:.2f} x={x:+.2f}: {describe(g)}, {played}")
         z += a.spacing
     finish(host, hbin, groups, a.output)
     print(f"{a.output}: queue of {a.tiles} tiles, {a.count} guests")
@@ -505,7 +507,10 @@ def main():
         ap.add_argument("--tiles", type=int, default=4)
         ap.add_argument("--entrance", help="ride entrance glb (StandardEntrance) at the head of the queue")
         ap.add_argument("--count", type=int, default=6, help="guests in the queue, the paying one included")
-        ap.add_argument("--spacing", type=float, default=0.9, help="metres between queued guests (assumed, docs §20.7)")
+        ap.add_argument("--spacing", type=float, default=0.3,
+                        help="metres between queued guests along the line (0.3: campaign saves, docs §20.7)")
+        ap.add_argument("--lateral", type=float, default=1.0,
+                        help="RideQueueOffset range: lateral offset drawn in [-L, L] m (1.0 in the saves)")
         ap.add_argument("--first", help="guest spec of the one paying at the entrance (default random:HandTicket)")
     else:
         ap.add_argument("host", help="stall / entrance / car / flat ride glb with marker bones")
