@@ -13,7 +13,8 @@ than with what the extractor believes it read, and opens what a full
            an alpha plane, _fNN.tga for every extra frame, .ftx.json sidecar
     tex    .tga of the page's size (FlicHeader of the tex -> flic -> btbl
            chain); a tex with no FlicStruct is a render target
-    gsi    .tga of the rect's size, the rect inside its page
+    gsi    .tga of the rect's size (.gsi.tga when a texture of the pair has
+           the same name), the rect inside its page
     snd    .wav of the header's channels / rate / bits, data of exactly
            channel1 + channel2 bytes, a smpl chunk when the sound loops
     txt    every string of the pair in its .txt.json, equal to the OVL's
@@ -514,8 +515,8 @@ def glb_problems(j: dict, blob: bytes, tag: str, pair_tags: Counter) -> list[tup
     for m in j.get('materials', []):
         ex = m.get('extras', {})
         named = ex.get('texture_from') or ex.get('ftx') or ex.get('texture')
-        if ex.get('texture_unused'):
-            continue   # the txs style draws an env map / nothing: the name is a placeholder
+        if ex.get('texture_unused') or ex.get('runtime_texture'):
+            continue   # the txs style draws an env map / nothing, or the game binds it at run time
         if named and str(named).lower() != 'null' and 'baseColorTexture' not in m.get('pbrMetallicRoughness', {}):
             found.append(('texture' if in_install(str(named)) else 'engine', str(named)))
     views = j.get('bufferViews', [])
@@ -873,7 +874,8 @@ def main() -> int:
                 else:
                     left, top, right, bottom = rect
                     dims = tex_dims.get(page.lower()) or tex_dims.get(page.rsplit(':', 1)[0].lower() + ':*')
-                    t = out(name + '.tga')
+                    # <name>.gsi.tga when a texture of the pair has the same name (LoadingScreen)
+                    t = out(name + '.gsi.tga') or out(name + '.tga')
                     if right <= left or bottom <= top:
                         found.append(('degenerate', f'{left},{top},{right},{bottom}'))
                     elif dims is None:
@@ -987,7 +989,7 @@ def main() -> int:
                             m = re.search(r'# tex: (\S+)', blk)
                             if m:
                                 blocks.setdefault(m.group(1).lower(), []).append(
-                                    'map_Kd' in blk or '# unused:' in blk)
+                                    'map_Kd' in blk or '# unused:' in blk or '# runtime:' in blk)
                         for tx in dict.fromkeys(ftxs):
                             if tx.lower() in ('null:ftx', ':ftx'):
                                 continue

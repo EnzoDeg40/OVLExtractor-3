@@ -191,7 +191,7 @@ The `input` argument accepts:
 | `--dump` | `OverlayDump_<name>_common.txt` and `_unique.txt` |
 | `--types sound` | `<symbol>.wav` per `snd` loader (mono or stereo PCM, plus `smpl` chunk if loop=1) |
 | `--types texture` | ftx: `<symbol>.ovltex` (raw block), `<symbol>.ftx.json` (metadata), `<symbol>.tga` (+ `_rgba.tga`); tex: `<symbol>.tga`, the page decoded from the bitmap table (DXT1/3/5, A8R8G8B8) |
-| `--types atlas` | `<symbol>.tga` per `gsi`, cropped from its parent texture (`ftx` or `tex` page) |
+| `--types atlas` | `<symbol>.tga` per `gsi` (`<symbol>.gsi.tga` when a texture of the pair has its name), cropped from its parent texture (`ftx` or `tex` page, of the pair or, through `--texture-index`, of another) |
 | `--types font` | `<fct>.font.json` (face, metrics, glyph table with upright pixel rects) + `<fct>.tga` (glyph page) |
 | `--types text` | `<ovl>.txt.json` — every `txt` string of the pair as UTF-8 |
 | `--types data` | `<ovl>.data.json` — every field of every data-only object of the pair (27 tags, format doc §21) |

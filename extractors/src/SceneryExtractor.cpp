@@ -312,9 +312,9 @@ public:
         gltf::Mesh mesh;
         mesh.name = shape.symbol;
         for (const auto& part : shape.parts) {
-            if (part.texture_flags & kNonVisualFlags) continue;   // shadow / collision mesh
-            gltf::Primitive p;
-            p.material = material(part.ftx_symbol, part.txs_symbol, part.double_sided);
+            gltf::Primitive p;   // runtime-textured sub-meshes (UseAdTexture…) included
+            p.material = material(part.ftx_symbol, part.txs_symbol, part.double_sided,
+                                  runtime_texture(part.texture_flags));
             std::size_t n = part.verts.size();
             p.positions.reserve(n * 3);
             for (const auto& v : part.verts) {
@@ -512,8 +512,12 @@ private:
         return id;
     }
 
-    int material(const std::string& ftx, const std::string& txs, bool double_sided = false) {
-        std::string key = lower(ftx) + "|" + lower(txs) + (double_sided ? "|ds" : "");
+    // `runtime`: the texture is bound by the game at run time (ShapePart
+    // textureFlags: advert, terrain, cliff); `ftx` is only a placeholder name.
+    int material(const std::string& ftx, const std::string& txs, bool double_sided = false,
+                 const char* runtime = nullptr) {
+        std::string key = lower(ftx) + "|" + lower(txs) + (double_sided ? "|ds" : "") +
+                          (runtime ? std::string("|") + runtime : std::string());
         auto it = materials_.find(key);
         if (it != materials_.end()) return it->second;
         gltf::Material m;
@@ -525,10 +529,11 @@ private:
         // The image the game binds instead of the one the mesh names.
         std::string source = engine_bound_texture(ftx);
         const bool unused = !ftx.empty() && !use.base;   // Chrome / Water / FillZ ignore it
-        const DecodedTex* t = ftx.empty() || unused ? nullptr : &tex_.texture(source);
+        const DecodedTex* t = ftx.empty() || unused || runtime ? nullptr : &tex_.texture(source);
         const bool tex_alpha = t && t->ok && t->has_alpha;
         apply_txs_style(style, tex_alpha, m);
         m.double_sided = m.double_sided || double_sided;
+        if (runtime) m.base_color = {0.6f, 0.6f, 0.6f, 1.f};
         if (t) {
             const bool alpha_used = m.alpha_mode != gltf::AlphaMode::Opaque || use.alpha_mask;
             m.image = image(source, use.alpha_only ? ImageUse::AlphaOnly
@@ -541,6 +546,7 @@ private:
         ex << "{\"ftx\":" << jstr(ftx) << ",\"txs\":" << jstr(txs);
         if (source != ftx) ex << ",\"texture_from\":" << jstr(source);
         if (unused) ex << ",\"texture_unused\":true";   // the style never samples the ftx
+        if (runtime) ex << ",\"runtime_texture\":" << jstr(runtime);   // advert / terrain / cliff
         if (t && t->ok && t->recolorable) ex << ",\"recolorable\":" << t->recolorable;
         if (t && !t->ok) ex << ",\"unresolved\":true";
         if (!txs.empty() && !style) ex << ",\"style_unknown\":true";

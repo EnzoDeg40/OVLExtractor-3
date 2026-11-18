@@ -36,9 +36,8 @@ struct ShapePart {
     std::string                ftx_symbol;   // e.g. "BalloonStall:ftx" (may be empty)
     std::string                txs_symbol;   // e.g. "SIOpaque:txs" (may be empty)
     std::uint32_t              transparency = 0;   // +0x0C: 0 opaque, 1 alpha test, 2 blend
-    // +0x10 textureFlags. Sub-meshes with (flags & 0x9000) are not drawn:
-    // shadow casters / collision geometry (VNStaticSurface_Create's mask,
-    // rerct3 svd-lod notes). kNonVisualFlags below.
+    // +0x10 textureFlags. (flags & 0x9000) = the texture is bound at run
+    // time, not by the ftx the sub-mesh names: runtime_texture() below.
     std::uint32_t              texture_flags = 0;
     // +0x14 sides: 1 = double-sided, 3 = single-sided (rct3-importer's
     // StaticShapeMesh::sides). It is the `_cull` the engine hands the txs
@@ -46,7 +45,22 @@ struct ShapePart {
     bool                       double_sided = false;
 };
 
-inline constexpr std::uint32_t kNonVisualFlags = 0x9000;
+// Sub-meshes whose texture the game binds at run time. VNStaticSurface_Create
+// masks them out of the static draw and hands them to the code that owns the
+// texture. Every such sub-mesh of the install (45 in 39 shs / bsh) names the
+// matching placeholder ftx:
+//   0x8000          UseAdTexture:ftx       the advert picked in the park (Sign_*, stall signs)
+//   0x1000 | 0x2000 UseTerrainTexture:ftx  the terrain under the item (CapObjects)
+//   0x1000 | 0x4000 UseCliffTexture:ftx    the cliff texture (CapObjects)
+// They are drawn geometry, not shadows or collision meshes: the exports keep them.
+inline constexpr std::uint32_t kRuntimeTextureFlags = 0x9000;
+
+// "advert", "terrain", "cliff", or nullptr for an ordinary sub-mesh.
+inline const char* runtime_texture(std::uint32_t texture_flags) {
+    if (texture_flags & 0x8000) return "advert";
+    if (texture_flags & 0x1000) return (texture_flags & 0x4000) ? "cliff" : "terrain";
+    return nullptr;
+}
 
 // bsh bone. `parent` is what rct3dump called BoneNumber: the index of the
 // parent bone, or -1 for a root. `local` is the bind transform relative to the

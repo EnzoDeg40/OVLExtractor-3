@@ -133,11 +133,13 @@ int do_extract_texture(const ovl::OvlParser& p,
 int do_extract_atlas(const ovl::OvlParser& p,
                      const std::filesystem::path& out_dir,
                      bool overwrite,
-                     bool verbose) {
+                     bool verbose,
+                     const ovl::TextureIndex* texture_index = nullptr) {
     ovl::AtlasExtractor atl;
     ovl::ExtractContext ctx;
     ctx.output_dir = out_dir;
     ctx.overwrite = overwrite;
+    ctx.texture_index = texture_index;  // pages of other pairs (StaffUniforms Icon → IconsShared:tex)
     if (verbose) {
         ctx.log = [](std::string_view m) { std::cerr << "[atlas] " << m << "\n"; };
     }
@@ -342,7 +344,7 @@ int process_one(const std::filesystem::path& input,
         did_anything = true;
     }
     if (a.atlas) {
-        rc |= do_extract_atlas(parser, out_dir, a.overwrite, a.verbose);
+        rc |= do_extract_atlas(parser, out_dir, a.overwrite, a.verbose, a.texture_index);
         did_anything = true;
     }
     if (a.model) {

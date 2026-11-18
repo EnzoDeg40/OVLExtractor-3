@@ -328,12 +328,13 @@ bool process_mesh(const OvlParser& parser,
         std::string                 mtl_name;    // sanitized ftx symbol
         std::string                 ftx_symbol;  // full original-case symbol
         std::string                 txs_name;    // raw txs symbol (for sidecar)
+        const char*                 runtime = nullptr;  // texture bound at run time (advert…)
     };
     std::vector<SubMesh> meshes;
     meshes.reserve(shape.parts.size());
     for (const auto& part : shape.parts) {
-        if (part.texture_flags & kNonVisualFlags) continue;   // shadow / collision mesh
         SubMesh m;
+        m.runtime = runtime_texture(part.texture_flags);   // UseAdTexture & co: kept
         // RCT3 is Direct3D (left-handed); OBJ consumers assume right-handed.
         // Mirror Z and flip the winding, or every model comes out mirrored
         // (text on signs reads backwards).
@@ -379,6 +380,7 @@ bool process_mesh(const OvlParser& parser,
         std::string tga_name;         // sanitized basename + ".tga", may be empty
         std::string source_lc;        // the symbol found in the index (lower case)
         bool        resolved = false; // true iff index hit
+        const char* runtime = nullptr;  // "advert" / "terrain" / "cliff": no file to find
     };
     std::map<std::string, MtlSlot> mtl_slots;  // keyed by (ftx__txs) material name
     std::vector<std::string> mtl_order;
@@ -387,7 +389,8 @@ bool process_mesh(const OvlParser& parser,
         MtlSlot slot;
         slot.ftx_symbol = m.ftx_symbol;
         slot.txs_name   = m.txs_name;
-        if (ctx.texture_index && !m.ftx_symbol.empty()) {
+        slot.runtime    = m.runtime;
+        if (ctx.texture_index && !m.ftx_symbol.empty() && !m.runtime) {
             // The texture the engine binds instead (skycol → SkyColour:tex),
             // then, as SceneryExtractor does, `X:ftx` read as `X:tex` when
             // only that exists (the sky's clouds / stars / milkyway).
@@ -459,13 +462,16 @@ bool process_mesh(const OvlParser& parser,
                 << (*style->env_map ? std::string(", it draws ") + style->env_map : std::string()) << ")\n";
         else if (slot.resolved && slot.source_lc != to_lower(slot.ftx_symbol))
             mtl << "# texture_from: " << slot.source_lc << "\n";
+        else if (slot.runtime)   // the sub-mesh's textureFlags (docs §8.3)
+            mtl << "# runtime: " << slot.runtime << " (" << slot.ftx_symbol
+                << " is a placeholder: the game binds the texture at run time)\n";
         else if (!slot.resolved && !slot.ftx_symbol.empty())
             mtl << "# unresolved: " << slot.ftx_symbol
                 << " (not in texture index)\n";
         // Ks / Ns: the style's Specular colour and Blinn-Phong exponent.
         float ks = style ? style->specular : 0.0f;
         mtl << "Ka 0.0 0.0 0.0\n"
-            << "Kd 1.0 1.0 1.0\n"
+            << (slot.runtime ? "Kd 0.6 0.6 0.6\n" : "Kd 1.0 1.0 1.0\n")
             << "Ks " << ks << " " << ks << " " << ks << "\n";
         if (ks > 0) mtl << "Ns " << style->specular_power << "\n";
         // Opaque → fully solid. Cutout → solid base, per-texel alpha from the

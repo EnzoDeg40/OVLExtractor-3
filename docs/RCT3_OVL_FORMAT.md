@@ -441,7 +441,15 @@ The texture reference is **not stored in the gsi data block** — both
 slots (+0, +4) are zeroed and get filled by relocations at game load.
 To recover the link offline, look up `SymbolResolve.pointer == gsi_off + 4`
 (or `+ 0` as a fallback) in the symbol-resolves table; its `stringpointer`
-field is the texture symbol (e.g. `"Extras:tex"`).
+field is the texture symbol (e.g. `"Extras:tex"`). The page is often in the
+same pair, not always: StaffUniforms' `Icon:gsi` (`StaffUniforms/Standard/Icon`)
+slices `IconsShared:tex` of `StaffUniforms/IconsShared`, found through the
+global index (§9).
+
+A sprite can share its name with a page of its pair: `gui/LoadingScreen`
+holds `LoadingScreen:tex` (1024×1024) and `LoadingScreen:gsi` (581×181 of
+it). `--types atlas` then writes the sprite as `LoadingScreen.gsi.tga`, the
+page keeping `LoadingScreen.tga`.
 
 The legacy `OVLReader::ReturnDatablocknameFromOffset((startoffset+4),true)`
 in `OVLExtractor-2` was looking up a linkedfile whose `datapointer`
@@ -632,12 +640,31 @@ shs's SymbolResolve slice (verified on multi-material samples — see §8.5).
 Fields we use (everything else is `0` or per-variant metadata we ignore):
 
 ```
-+0x00 .. +0x17  unknown / flag bytes (mostly 0, first u32 = 0xFFFFFFFF)
++0x00 .. +0x0B  unknown (first u32 = 0xFFFFFFFF)
++0x0C           u32 transparency    (0 opaque, 1 alpha test, 2 blend)
++0x10           u32 textureFlags    (& 0x9000: texture bound at run time, below)
++0x14           u32 sides           (1 double-sided, 3 single-sided)
 +0x18           u32 vertex_count    (this sub-mesh)
 +0x1C           u32 index_count     (this sub-mesh, count of u32 indices)
 +0x20           u32 vertex_offset   (virtual offset to this sub-mesh's verts)
 +0x24           u32 index_offset    (virtual offset to this sub-mesh's indices)
 ```
+
+`textureFlags & 0x9000` marks a sub-mesh whose texture the game binds at run
+time: `VNStaticSurface_Create` masks it out of the static draw and the code
+owning that texture draws it. It was long read as « shadow / collision » and
+dropped; it is not. Every such sub-mesh of the install (45, in 39 `shs` /
+`bsh`) names the matching placeholder ftx:
+
+| textureFlags | ftx | Bound at run time | Seen in |
+|---|---|---|---|
+| `0x8000` (`0x8014`) | `UseAdTexture:ftx` | the advert picked for the item in the park | `AdvertBoards/ExampleAd/Sign_*`, `GenericStallSigns*` |
+| `0x1000 \| 0x2000` | `UseTerrainTexture:ftx` | the terrain under the item | `TerrainSurfaces/CapObjects/Cap_*` |
+| `0x1000 \| 0x4000` | `UseCliffTexture:ftx` | the cliff texture | `TerrainSurfaces/CapObjects/Cap_*` |
+
+The exports keep them (`runtime_texture()` in `ShapeReader.hpp`): grey
+untextured material, `.mtl` `# runtime: advert|terrain|cliff`, glTF material
+`extras.runtime_texture`.
 
 Verification: sum of per-sub-mesh `vc`/`ic` exactly matches the header totals
 (e.g. for `45medslopechain_HI`: 210 + 224 + 24 = 458 ✓ ; 468 + 336 + 36 = 840 ✓).
@@ -957,7 +984,7 @@ in [EXTRACTORS.md](EXTRACTORS.md).
 |---|---|
 | `RCT1_icons:tex` | Referenced by 20 `gsi` of `Main`, defined by no OVL of the install (an unshipped RCT1 icon sheet). |
 | Recolor (glTF) | Recolorable ftx export with their blue/magenta/yellow mask ramps (§3.8). The items' default colours are decoded (`sid` `default_colour_1..3`, §21.5, in `.data.json`); applying them by default in `--types scenery` needs the `sid` → `svd` link across pairs (the sid lives in the Style pair). |
-| `UseAdTexture:ftx` | Placeholder the generic stall signs bind; the game substitutes the chosen advert at runtime. Exported untextured. |
+| `UseAdTexture:ftx` | Placeholder the advert boards and stall signs bind (sub-mesh `textureFlags` 0x8000, §8.3); the game substitutes the chosen advert at runtime. Exported with a grey `runtime_texture: advert` material. |
 | OVL header v6 | Not in this install: the 14 952 files of the Mac Complete Edition (Soaked! and Wild! included) are v1, v4 or v5 (header words checked on every file). `OvlParser` still only warns on v6; nothing to extract here. |
 | Dice vertical stretch | Minor cosmetic question, not investigated. |
 
@@ -1322,7 +1349,7 @@ exports with **0 errors / 0 warnings** in the Khronos glTF validator and
 renders correctly in Blender (textures, cut-outs, readable sign text, cone
 spin on the ice-cream stall, door animations on the toilets). The only
 unresolved textures are engine-side: `chrome:ftx` / `two:ftx` (reflection
-maps) and `UseAdTexture:ftx` (advert placeholder).
+maps) and `UseAdTexture:ftx` (advert placeholder, bound at run time, §8.3).
 
 Whole install (Nov 2026, `-t scenery -t people -t track -v`): **7 503 / 7 503
 pairs, 0 extractor errors** (was 190 failed pairs: billboard LODs, empty
@@ -1799,8 +1826,8 @@ a track piece's mesh from the `_data` OVL next to *its* set (piece names
 repeat across sets) and everything else through the index, and writes
 recoloured copies to `glb/c<a>_<b>_<c>/`. Cars are spaced by their own mesh
 length, and a train longer than the station overhangs the preceding pieces.
-Sub-meshes with `textureFlags & 0x9000` (shadow / collision) are left out
-of every export (`ShapePart::texture_flags`).
+Sub-meshes with `textureFlags & 0x9000` are textured at run time (advert,
+terrain, cliff, §8.3) and kept in every export (`ShapePart::texture_flags`).
 
 The layout lists every track piece (§15.4 transform), one platform piece per
 station piece (§15.8) and a train parked nose-first at the end of the first

@@ -1,5 +1,5 @@
 {
- "output": "/private/tmp/claude-501/-Users-enzo-dev-rct3/10bd1de5-d371-44a0-86ac-34f77c4533c2/scratchpad/all",
+ "output": "/private/tmp/claude-501/-Users-enzo-dev-rct3/8e5e3983-df37-47f5-a482-a8dd8d873209/scratchpad/all",
  "tags": {
   "anr": {
    "n": 96,
@@ -37,7 +37,7 @@
   },
   "bsh": {
    "n": 2217,
-   "ok": 2208,
+   "ok": 2217,
    "rule": ".obj avec tous les sommets, triangles, sous-maillages ; texture de chaque sous-maillage dans le .mtl",
    "issues": [
     {
@@ -63,55 +63,12 @@
     {
      "k": "engine",
      "label": "texture dans aucun OVL ni faite par le moteur (référence morte du jeu, pas un manque)",
-     "n": 11,
+     "n": 2,
      "ex": [
       "Cars/CoasterCars/PenguinBobSleigh/PenguinBobSleigh/PenguinBobLowLod (Penguin2:ftx)",
-      "Cars/TrackedRideCars/Jeep/Jeep/JeepMLOD (multi:ftx)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_HI (UseAdTexture:ftx)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_ME (UseAdTexture:ftx)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_LO (UseAdTexture:ftx)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02hlod (UseAdTexture:ftx)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02mlod (UseAdTexture:ftx)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02llod (UseAdTexture:ftx)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03hlod (UseAdTexture:ftx)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03mlod (UseAdTexture:ftx)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03llod (UseAdTexture:ftx)"
+      "Cars/TrackedRideCars/Jeep/Jeep/JeepMLOD (multi:ftx)"
      ],
      "soft": true
-    },
-    {
-     "k": "geometry",
-     "label": "sommets ou triangles manquants",
-     "n": 9,
-     "ex": [
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_HI (56 sommets / 28 faces au lieu de 136 / 68)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_ME (40 sommets / 20 faces au lieu de 120 / 60)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_LO (24 sommets / 12 faces au lieu de 104 / 52)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02hlod (549 sommets / 426 faces au lieu de 565 / 434)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02mlod (445 sommets / 270 faces au lieu de 461 / 278)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02llod (238 sommets / 134 faces au lieu de 254 / 142)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03hlod (591 sommets / 453 faces au lieu de 609 / 459)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03mlod (426 sommets / 268 faces au lieu de 438 / 274)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03llod (130 sommets / 90 faces au lieu de 142 / 96)"
-     ],
-     "soft": false
-    },
-    {
-     "k": "submesh",
-     "label": "sous-maillage manquant",
-     "n": 9,
-     "ex": [
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_HI (1 sur 2)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_ME (1 sur 2)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_2x1_Rorate/Sign_2x1_rorate_LO (1 sur 2)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02hlod (4 sur 5)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02mlod (4 sur 5)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns02/GenericStallSigns02llod (4 sur 5)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03hlod (5 sur 6)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03mlod (5 sur 6)",
-      "Style/Vanilla/ShopsAndStalls/GenericStallSigns/GenericStallSigns03/GenericStallSigns03llod (3 sur 4)"
-     ],
-     "soft": false
     }
    ]
   },
@@ -236,7 +193,7 @@
   },
   "gsi": {
    "n": 3689,
-   "ok": 3687,
+   "ok": 3689,
    "rule": ".tga à la taille du rectangle, rectangle dans sa page",
    "issues": [
     {
@@ -273,24 +230,6 @@
       "Main/GameScreenIcon_Scenery (RCT1_icons:tex)"
      ],
      "soft": true
-    },
-    {
-     "k": "size",
-     "label": "taille différente de l’OVL",
-     "n": 1,
-     "ex": [
-      "gui/LoadingScreen/LoadingScreen/LoadingScreen (1024×1024 au lieu de 581×181)"
-     ],
-     "soft": false
-    },
-    {
-     "k": "nofile",
-     "label": "aucune sortie écrite",
-     "n": 1,
-     "ex": [
-      "StaffUniforms/Standard/Icon/Icon"
-     ],
-     "soft": false
     }
    ]
   },
@@ -503,7 +442,7 @@
   },
   "shs": {
    "n": 16367,
-   "ok": 16331,
+   "ok": 16367,
    "rule": ".obj avec tous les sommets, triangles, sous-maillages ; texture de chaque sous-maillage dans le .mtl",
    "issues": [
     {
@@ -529,62 +468,22 @@
     {
      "k": "engine",
      "label": "texture dans aucun OVL ni faite par le moteur (référence morte du jeu, pas un manque)",
-     "n": 48,
+     "n": 12,
      "ex": [
       "Enclosures/Shelters/CattleShelter/CattleShelter_data/Proxy (5default:ftx)",
       "Enclosures/Shelters/RhinoShelter/RhinoShelter_data/Proxy (5default:ftx)",
       "Lights/Lights/Lightsphere (Lightsphere:ftx)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_HI (UseAdTexture:ftx)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_ME (UseAdTexture:ftx)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_LO (UseAdTexture:ftx)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_HI (UseAdTexture:ftx)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_ME (UseAdTexture:ftx)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_LO (UseAdTexture:ftx)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_HI (UseAdTexture:ftx)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_ME (UseAdTexture:ftx)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_LO (UseAdTexture:ftx)"
+      "Style/Vanilla/Scenery/DivingSuit/DivingSuit/DivingSuitULLOD (128DivingSuit:ftx)",
+      "tracks/coasters/Track11/LaunchStation_data/LaunchStation_HI (station:ftx)",
+      "tracks/coasters/Track11/LaunchStation_data/LaunchStation_ME (station:ftx)",
+      "tracks/coasters/Track11/LaunchStation_data/LaunchStation_LO (station:ftx)",
+      "tracks/coasters/Track33/halfloopmedium_data/halfloopmedium_HI (lim_hi:ftx)",
+      "tracks/coasters/Track33/halfloopsmall_data/halfloopsmall_HI (lim_hi:ftx)",
+      "tracks/coasters/Track59/LaunchStation_data/LaunchStation_HI (station:ftx)",
+      "tracks/coasters/Track59/LaunchStation_data/LaunchStation_ME (station:ftx)",
+      "tracks/coasters/Track59/LaunchStation_data/LaunchStation_LO (station:ftx)"
      ],
      "soft": true
-    },
-    {
-     "k": "geometry",
-     "label": "sommets ou triangles manquants",
-     "n": 36,
-     "ex": [
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_HI (56 sommets / 28 faces au lieu de 60 / 30)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_ME (40 sommets / 20 faces au lieu de 44 / 22)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_LO (12 sommets / 6 faces au lieu de 16 / 8)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_HI (64 sommets / 32 faces au lieu de 68 / 34)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_ME (48 sommets / 24 faces au lieu de 52 / 26)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_LO (20 sommets / 10 faces au lieu de 24 / 12)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_HI (80 sommets / 40 faces au lieu de 84 / 42)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_ME (64 sommets / 32 faces au lieu de 68 / 34)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_LO (36 sommets / 18 faces au lieu de 40 / 20)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x8/Sign_1x8_HI (112 sommets / 56 faces au lieu de 116 / 58)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x8/Sign_1x8_ME (96 sommets / 48 faces au lieu de 100 / 50)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x8/Sign_1x8_LO (68 sommets / 34 faces au lieu de 72 / 36)"
-     ],
-     "soft": false
-    },
-    {
-     "k": "submesh",
-     "label": "sous-maillage manquant",
-     "n": 36,
-     "ex": [
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_HI (1 sur 2)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_ME (1 sur 2)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x1/Sign_1x1_LO (1 sur 2)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_HI (1 sur 2)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_ME (1 sur 2)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x2/Sign_1x2_LO (1 sur 2)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_HI (1 sur 2)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_ME (1 sur 2)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x4/Sign_1x4_LO (1 sur 2)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x8/Sign_1x8_HI (1 sur 2)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x8/Sign_1x8_ME (1 sur 2)",
-      "Style/Vanilla/AdvertBoards/ExampleAd/Sign_1x8/Sign_1x8_LO (1 sur 2)"
-     ],
-     "soft": false
     }
    ]
   },
@@ -647,20 +546,20 @@
     {
      "k": "void",
      "label": "visuel vide (shs à 0 sommet ni os : pièces *joined_r de Track34, bogies, proxy invisible)",
-     "n": 111,
+     "n": 105,
      "ex": [
       "Cars/CoasterCars/PenguinBobSleigh/PenguinBobSleigh/Bogey.glb",
       "Cars/TrackedRideCars/BodySlide/BodySlide/BodySlideBogy.glb",
       "Cars/TrackedRideCars/MasterBlaster/MasterBlaster/MasterBlasterBogy.glb",
       "Cars/TrackedRideCars/MatSlide/MatSlide/MatSlideBogy.glb",
       "Enclosures/Shelters/invisibleproxy/invisibleproxy.glb",
-      "Style/Vanilla/TerrainSurfaces/CapObjects/Cap_1x1/Cap_1x1.glb",
-      "Style/Vanilla/TerrainSurfaces/CapObjects/Cap_1x1Block/Cap_1x1Block.glb",
-      "Style/Vanilla/TerrainSurfaces/CapObjects/Cap_1x1Block2/Cap_1x1Block2.glb",
-      "Style/Vanilla/TerrainSurfaces/CapObjects/Cap_3x3/Cap_3x3.glb",
-      "Style/Vanilla/TerrainSurfaces/CapObjects/Cap_3x3Block/Cap_3x3Block.glb",
-      "Style/Vanilla/TerrainSurfaces/CapObjects/Cap_3x3Block2/Cap_3x3Block2.glb",
-      "tracks/coasters/Track34/45medslope2steepslopejoined_r_data/45medslope2steepslopejoined_r.glb"
+      "tracks/coasters/Track34/45medslope2steepslopejoined_r_data/45medslope2steepslopejoined_r.glb",
+      "tracks/coasters/Track34/45medslope2straightchainjoined_r_data/45medslope2straightchainjoined_r.glb",
+      "tracks/coasters/Track34/45medslope2straightjoined_r_data/45medslope2straightjoined_r.glb",
+      "tracks/coasters/Track34/45medslope2tiltleftjoined_r_data/45medslope2tiltleftjoined_r.glb",
+      "tracks/coasters/Track34/45medslope2tiltrightjoined_r_data/45medslope2tiltrightjoined_r.glb",
+      "tracks/coasters/Track34/45medslopechainjoined_r_data/45medslopechainjoined_r.glb",
+      "tracks/coasters/Track34/45medslopejoined_r_data/45medslopejoined_r.glb"
      ],
      "soft": true
     },

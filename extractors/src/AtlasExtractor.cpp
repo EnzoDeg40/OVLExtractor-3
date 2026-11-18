@@ -3,13 +3,17 @@
 #include "ovl/BinaryReader.hpp"
 #include "ovl/Error.hpp"
 #include "ovl/OvlParser.hpp"
+#include "ovl/extract/ShapeReader.hpp"
 #include "ovl/extract/TextureExtractor.hpp"
+#include "ovl/extract/TextureIndex.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <fstream>
 #include <map>
+#include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -109,19 +113,19 @@ std::string lower(std::string s) {
     return s;
 }
 
+// The full "name:tag" symbol of the resolve at `off`.
 std::string symbol_at_pointer(const OvlParser& parser, std::uint32_t off) {
     for (int s = 0; s < 2; ++s) {
         const auto& d = parser.side(static_cast<OvlSide>(s));
-        for (const auto& sr : d.symbolresolves) {
-            if (sr.pointer == off) {
-                std::string name = parser.string_from_offset(sr.stringpointer);
-                auto cut = name.rfind(':');
-                if (cut != std::string::npos) name = name.substr(0, cut);
-                return name;
-            }
-        }
+        for (const auto& sr : d.symbolresolves)
+            if (sr.pointer == off) return parser.string_from_offset(sr.stringpointer);
     }
     return {};
+}
+
+std::string strip_tag_of(const std::string& s) {
+    auto cut = s.rfind(':');
+    return cut == std::string::npos ? s : s.substr(0, cut);
 }
 
 bool read_gsi(const OvlParser& parser,
@@ -179,6 +183,7 @@ void crop_bgra(const DecodedTexture& tex,
 void collect_textures(const OvlParser& parser,
                       OvlSide side,
                       std::map<std::string, DecodedTexture>& textures,
+                      std::set<std::string>& names,
                       std::size_t& seen,
                       std::size_t& decoded) {
     const auto& d = parser.side(side);
@@ -191,6 +196,7 @@ void collect_textures(const OvlParser& parser,
         std::string sym = parser.string_from_offset(lf.symbolresolve.stringpointer);
         auto cut = sym.rfind(':');
         if (cut != std::string::npos) sym = sym.substr(0, cut);
+        names.insert(lower(sym));   // TextureExtractor writes <sym>.tga in the same folder
         DecodedTexture tx;
         if (decode_texture(parser, side, i, ldr.tag, tx)) {
             textures[lower(sym)] = std::move(tx);  // symbols are case-insensitive
@@ -199,10 +205,57 @@ void collect_textures(const OvlParser& parser,
     }
 }
 
+// Pages the pair imports: a gsi may slice a page of another pair (StaffUniforms'
+// `Icon` → `IconsShared:tex` of Main), found through the global index. One
+// parse per OVL, one decode per page, for the whole extract() call.
+struct RemotePages {
+    const TextureIndex* index = nullptr;
+    std::map<std::string, std::unique_ptr<OvlParser>> parsers;
+    std::map<std::string, DecodedTexture> pages;   // full symbol (lower) → page
+    std::set<std::string> missing;
+
+    const DecodedTexture* find(const std::string& symbol_with_tag, const ExtractContext& ctx,
+                               std::string& where) {
+        std::string key = lower(symbol_with_tag);
+        if (auto it = pages.find(key); it != pages.end()) return &it->second;
+        if (missing.count(key) || !index || index->assets_root().empty()) return nullptr;
+        const auto* e = index->lookup(key);
+        if (!e) { missing.insert(key); return nullptr; }
+        auto path = index->resolve_ovl_path(*e).string();
+        auto pit = parsers.find(path);
+        if (pit == parsers.end()) {
+            std::unique_ptr<OvlParser> p;
+            try {
+                p = std::make_unique<OvlParser>();
+                p->parse(path);
+            } catch (const std::exception& ex) {
+                ctx.log("gsi: cannot parse " + path + ": " + ex.what());
+                p.reset();
+            }
+            pit = parsers.emplace(path, std::move(p)).first;
+        }
+        OvlParser* p = pit->second.get();
+        auto ref = p ? find_linked(*p, symbol_with_tag) : std::nullopt;
+        DecodedTexture tx;
+        if (!ref || !TextureExtractor::decode_linked_bgra(*p, ref->side, ref->index, tx.width,
+                                                          tx.height, tx.bgra)) {
+            missing.insert(key);
+            return nullptr;
+        }
+        Loader ldr = p->loader_by_id(p->side(ref->side).linkedfiles[ref->index]
+                                         .loaderreference.loadernumber, ref->side);
+        if (ldr.tag == "tex") TextureExtractor::flip_rows(tx.width, tx.height, tx.bgra);
+        where = e->ovl;
+        return &pages.emplace(key, std::move(tx)).first->second;
+    }
+};
+
 // Pass 2: iterate gsi loaders on one side, crop from the unified map.
 bool process_gsi_side(const OvlParser& parser,
                       OvlSide side,
                       const std::map<std::string, DecodedTexture>& textures,
+                      const std::set<std::string>& texture_names,
+                      RemotePages& remote,
                       const ExtractContext& ctx,
                       ExtractResult& res) {
     const auto& d = parser.side(side);
@@ -215,7 +268,10 @@ bool process_gsi_side(const OvlParser& parser,
         std::string gsi_sym = parser.string_from_offset(lf.symbolresolve.stringpointer);
         auto cut = gsi_sym.rfind(':');
         if (cut != std::string::npos) gsi_sym = gsi_sym.substr(0, cut);
-        std::string base = sanitize(gsi_sym);
+        // A sprite named like a texture of the pair (LoadingScreen:gsi, a
+        // crop of LoadingScreen:tex) would overwrite that page's .tga.
+        std::string base = sanitize(gsi_sym) +
+                           (texture_names.count(lower(gsi_sym)) ? ".gsi" : "");
 
         std::string tex_name;
         Rect rect{};
@@ -225,8 +281,16 @@ bool process_gsi_side(const OvlParser& parser,
             continue;
         }
 
-        auto it = textures.find(lower(tex_name));
-        if (it == textures.end()) {
+        const DecodedTexture* page = nullptr;
+        std::string from = strip_tag_of(tex_name);
+        if (auto it = textures.find(lower(from)); it != textures.end()) {
+            page = &it->second;
+        } else {
+            std::string where;
+            page = remote.find(tex_name, ctx, where);
+            if (page) from = tex_name + " in " + where;
+        }
+        if (!page) {
             ctx.log("gsi: texture '" + tex_name + "' not decoded (skipping " +
                     gsi_sym + ")");
             continue;
@@ -234,7 +298,7 @@ bool process_gsi_side(const OvlParser& parser,
 
         std::vector<std::uint8_t> cropped;
         std::uint32_t cw = 0, ch = 0;
-        crop_bgra(it->second, rect, cropped, cw, ch);
+        crop_bgra(*page, rect, cropped, cw, ch);
         if (cw == 0 || ch == 0) {
             // A few of Main's gsi are degenerate on disk (right ≤ left or
             // bottom ≤ top): there is no sprite to write, and it isn't a
@@ -253,7 +317,7 @@ bool process_gsi_side(const OvlParser& parser,
         ++res.files_written;
         wrote_any = true;
         ctx.log("wrote " + base + " (" + std::to_string(cw) + "x" +
-                std::to_string(ch) + " from " + tex_name + ")");
+                std::to_string(ch) + " from " + from + ")");
     }
     return wrote_any;
 }
@@ -264,16 +328,19 @@ ExtractResult AtlasExtractor::extract(const OvlParser& parser,
                                       const ExtractContext& ctx) {
     ExtractResult res{};
     std::map<std::string, DecodedTexture> textures;
+    std::set<std::string> names;
     std::size_t seen = 0, decoded = 0;
-    collect_textures(parser, OvlSide::Common, textures, seen, decoded);
+    collect_textures(parser, OvlSide::Common, textures, names, seen, decoded);
     if (parser.has_unique())
-        collect_textures(parser, OvlSide::Unique, textures, seen, decoded);
+        collect_textures(parser, OvlSide::Unique, textures, names, seen, decoded);
     ctx.log("textures: " + std::to_string(decoded) + "/" +
             std::to_string(seen) + " decoded");
-    if (textures.empty()) return res;
-    process_gsi_side(parser, OvlSide::Common, textures, ctx, res);
+    // No early return on an empty map: the pages may all be in other pairs.
+    RemotePages remote;
+    remote.index = ctx.texture_index;
+    process_gsi_side(parser, OvlSide::Common, textures, names, remote, ctx, res);
     if (parser.has_unique())
-        process_gsi_side(parser, OvlSide::Unique, textures, ctx, res);
+        process_gsi_side(parser, OvlSide::Unique, textures, names, remote, ctx, res);
     return res;
 }
 

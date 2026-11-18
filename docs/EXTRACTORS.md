@@ -168,10 +168,15 @@ What the extractor does:
 2. **Pass 2**: walk both sides for `gsi` linked files. For each:
    - Read the texture-ref slot via `symbolresolves` (`gsi+4` then `gsi+0`).
    - Read the four-u32 rectangle at the coord-block offset (gsi+8).
-   - Look up the parent texture in the map; skip with a log line if absent.
+   - Look up the parent texture in the map. A page of another pair
+     (StaffUniforms' `Icon` → `IconsShared:tex`) is found through the
+     global index (`--texture-index` + `--assets-root`), each OVL parsed and
+     each page decoded once per pair; skip with a log line if absent.
    - Crop the rectangle (clamped to the texture's bounds) and write
-     `<gsi_symbol>.tga`. A degenerate rect (zero area, a few of `Main`'s)
-     is skipped, not counted as an error.
+     `<gsi_symbol>.tga`, or `<gsi_symbol>.gsi.tga` when a texture of the pair
+     has the same name (`LoadingScreen:gsi` and `LoadingScreen:tex`: the page
+     keeps `LoadingScreen.tga`). A degenerate rect (zero area, a few of
+     `Main`'s) is skipped, not counted as an error.
 
 Sprite transparency comes from the ftx alpha plane or the DXT3 / A8R8G8B8
 alpha of the page. A `tex` page is stored bottom-up and its gsi rects count
@@ -179,7 +184,7 @@ from the top of the upright page (format docs §4.3, §5), so the page is
 turned upright (`TextureExtractor::flip_rows`) before it is sliced: every
 sprite comes out upright. `--types texture` writes the pages upright too.
 
-Output: one `<sprite>.tga` per resolvable `gsi` linked file.
+Output: one `<sprite>.tga` (or `<sprite>.gsi.tga`) per resolvable `gsi` linked file.
 
 CLI:
 ```bash
@@ -290,7 +295,10 @@ For each `shs` linkedfile:
      texture index is provided and the ftx symbol resolves, opaque materials
      get `map_Kd <ftx>.tga`, cutout/blend materials get `map_Kd` + `map_d
      <ftx>_rgba.tga` — otherwise just a stub with `Kd 1 1 1` and a
-     `# unresolved` comment so the file remains valid.
+     `# unresolved` comment so the file remains valid. A sub-mesh whose
+     texture the game binds at run time (`textureFlags & 0x9000`:
+     `UseAdTexture`, `UseTerrainTexture`, `UseCliffTexture`, format §8.3) is
+     kept, with `Kd 0.6 0.6 0.6` and `# runtime: advert|terrain|cliff`.
 
 Geometry is converted from Direct3D's left-handed frame: Z is mirrored and
 the triangle winding swapped (without it every model is mirrored — sign
@@ -390,7 +398,8 @@ Godot, Unity (glTFast), online viewers…
 
 Known gaps: chrome/reflection parts are untextured (their environment maps
 `chrome:ftx` / `two:ftx` ship with the engine, not in any OVL); generic stall
-signs bind the runtime advert placeholder `UseAdTexture:ftx`; recolorable
+signs bind the runtime advert placeholder `UseAdTexture:ftx` (kept, grey,
+`extras.runtime_texture: "advert"`); recolorable
 textures keep their mask colours.
 
 
@@ -606,7 +615,7 @@ ovlextract [options] <input>
 | `--dump` | `OverlayDump_<name>_common.txt` and `_unique.txt` |
 | `--types sound` | `<symbol>.wav` per `snd` loader (mono or stereo PCM, optional `smpl` loop chunk) |
 | `--types texture` | ftx: `<symbol>.ovltex` (raw block) + `<symbol>.ftx.json` (metadata) + `<symbol>.tga` / `_rgba.tga`; tex: `<symbol>.tga` (page level 0) |
-| `--types atlas` | `<symbol>.tga` per resolvable `gsi` (ftx- or tex-backed) |
+| `--types atlas` | `<symbol>.tga` per resolvable `gsi` (ftx- or tex-backed, page of the pair or of another through the index); `<symbol>.gsi.tga` when a texture of the pair has the same name |
 | `--types font` | `<fct>.font.json` (face, metrics, glyph table) + `<fct>.tga` (glyph page, upright) |
 | `--types text` | `<ovl>.txt.json` — every `txt` string of the pair, UTF-8 |
 | `--types model` | `<symbol>.obj` + `<symbol>.mtl` per `shs`/`bsh`, `<symbol>.anim.json` per `ban`. With `--auto-textures`, also each referenced `<ftx>.tga` / `_rgba.tga` |
