@@ -448,6 +448,12 @@ up from the pair's folder. A whole-folder run over
 heads, 69 548 + head animations) with no error.
 `scripts/place_people.py` parents a person's parts to the `vendor` bone of a
 stall or ride entrance glb.
+`scripts/place_guests.py` assembles whole guests from the `ppg` / `prt` /
+`phd` of every `.people.json` under `--people-dir` (weighted pick per slot or
+given ids, palette cells as `KHR_texture_transform`, one animation kept per
+part) and stands them on the guest bones the game reads (format doc §20.7):
+stall `peep01..04` with the vendor, car seats `peepNN` posed from the car's
+`seating`, or a `queue` line of `qtd` pieces ending at a ride entrance.
 
 Assembling one person means reading several pairs: the `ppg` (`_Stub`) names
 the `prt` (`_Main`), whose skin parts use the `_Skin` texture of the head.

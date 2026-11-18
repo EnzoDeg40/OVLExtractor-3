@@ -1984,6 +1984,78 @@ The vendor animations are `Serve`, `TakeMoney`, `IdleStackShelfs` and
 stall's serving window and out of the booth's counter, as in the game.
 
 
+### 20.7 Where the game puts guests: markers, seats, queues
+
+Guests stand on **bones of the host's mesh, found by name** (no table in the
+data). The Mac binary builds the names with `sprintf` and looks each one up in
+the svd's skeleton until one is missing; the bone lookup lowercases the name
+(rerct3 `SimpleSkin_FindBoneIndex`), so `Peep01` finds the meshes' `peep01`.
+
+| Host | Bones | Read by (Mac `RCT3_Exe`) |
+|---|---|---|
+| stall / shop | `peep01`..`peep04` (customers at the counter), `vendor` | `FUN_10054631c` (StallInstance): counts `Peep0%d`/`Peep%d` (`FUN_1005466fe`) into StallInstance+0x2C0; none → "No peep bones for stall '%S'". `vendor`: `FUN_1007ce46c` ("Vendor's matrix has gone AWOL") |
+| ride entrance `StandardEntrance` | `peep01` (the guest paying), `vendor` | same stall code path |
+| ride car (`ric` svd) | `peep01`..`peepNN`, one per seat | `FUN_1004887be` (RideCarInstance::v4), count by `FUN_100485578` / names `FUN_100485624` |
+| flat ride (`anr` sid's svd) | `Peep01`.. under the moving bones (BuckingBronco: one per bull) | `FUN_10093ca3a` (AnimatedRideInstance), `Peep%02d`, also `InspectionPoint%02d` |
+| other | `peep%02d` (PassportPost), `Peep%02d` (PoolExtra), `peep0%d` (ParkBench), `PeepTop%02d`/`PeepBottom%02d` (ViewingGallery), `Peep01` (LifeguardChair, WaterCannon, Pincers) | |
+
+Counts: 19 stalls carry 4 customer bones, 2 carry 3, 57 none (shops without a
+counter, toilets, ATMs); WoodenCoaster cars 4 (two rows of two, 0.57 m apart).
+**Orientation**: a person at a bone's identity rotation faces −Z of the glb
+(game +Z, mirrored, §14) — the stall `vendor` (identity) faces its customers,
+the stall `peepNN` bones are turned ~180° (fanned up to ±30°) to face the
+counter, the car seats are identity (facing the car's nose), the entrance's
+`peep01` is identity and faces the booth.
+
+**Animation.** The body morphs, the head `san`s and the vendor's carry names
+(`CheckChange`, `NoMoney`, `HandTicket`, `QIdle` — `Q-Idle` in the AM files —,
+`RideSitBarLoop`…), but none of these strings is in the binary: the game picks
+them by index (`PeopleAnim_Name_%d`). The pose of a rider follows the car's or
+flat ride's `seating` (§15.7, §16.2; rct3-importer `Seating` enum): 0 Stand
+`RideStandLoop`, 3 Lay `RideLayLoop`, 4 Bike `RideBikeLoop`, 5 Car `RideCar`,
+9 SitVReel `RideSitVreel`, 10 SitHarness `RideSitHarnessLoop`, 11 SitBar
+`RideSitBarLoop` (WoodenCoaster), 13 `RideSitHarnessFeetDangleLoop`, 14/23
+`RideHorseSteeple`, 15 `RidePedalo`, 16 `RidePedalBike`, 17 `RowCanoe`, 18
+`RideDinghyLoop`, 19 `RideLayFrontLoop`, 20/21 `RowLOar`/`RowROar`, 22
+`RideHorseMerryGoR`, 24 `BumBounce`, 25 `Jump`, 26 `Dance`, matched by name.
+1 Sit, 2 Sledge, 6 Horse, 7/8 oars and 12 Observation have no animation of
+their name (nearest one used, marked `?` in the script). Each riding pose has
+`…In`, `…Wait`, `…Out` and `HandsUp…`/`CoverEyes…`/`GeForce…` variants.
+
+**Queues have no marker.** A queue tile is a `PathQueue` with a `QueueLine`
+(persistent, §21.2); every guest has a `PathOffset` (vector3, Person +0x100
+Win, lateral spread on paths) and a `RideQueueOffset` (float32, Mac Person
++0x428, Win +0x2D8). A queued guest stands on the tile's centre line. The
+spacing between queued guests was not found (no constant read yet):
+`place_guests.py queue` uses 0.9 m (`--spacing`). The `qtd` `Straight` piece
+runs along its own **X**: its x = ±2 faces are the joints (a 1 % strip of the
+texture), its z = ±2 faces the visible green skirts. Open: which side of the
+`StandardEntrance` tile the queue joins (the turnstile `gate`, z +1.49, stands
+between `peep01` and the +Z edge).
+
+**Assembling a guest** (as `Person` does, §20.2–20.4): for each slot (head,
+body, legs) one `ppg` drawn by weight among the groups of the same
+person_type and sex — so heads, bodies and legs of different ids mix (AF04
+head on AF01 body on AF06 legs is an ordinary guest); the high LOD's `prt`s
+plus each optional part whose bit is set (`rand() < chance`); the head group's
+`phd` gives the LOD-1 `ssk` of the expression. `Attachment{L,R,H}` parts are
+3-vertex frames for carried items and hats, nothing to draw. Every part keeps
+its own texture (`SkinBody_AM01` → `AM01_Skin` even under an AM03 head) and
+takes the cell of its palette byte (§20.1): skin, upper, lower clothes.
+
+`scripts/place_guests.py` does all of the above: `HOST --guest peep01=AM01:CheckChange`
+(or `random`, `random-TF`, `AM03/AM01/AM05@skin,upper,lower!Happy`), `--seats
+--train-json …` (every `peepNN`, pose from the car's seating), `--vendor`, and
+`queue --pieces <qtd dir> --entrance StandardEntrance.glb`. Each part is cut
+down to the one animation it plays (morph targets of that animation only,
+accessors compacted: ~0.4 MB a guest instead of ~15 MB), palettes are
+`KHR_texture_transform` offsets, one glTF animation per person.
+`scripts/blender_render_guests.py` binds each person's action to its objects
+and renders (checked: IceCreamStall vendor `TakeMoney` + 4 customers,
+WoodenCoaster car with 4 riders in `RideSitBarLoop`, a 3-tile QueueSet1 line of
+11 guests in `QIdle` behind one paying with `HandTicket`).
+
+
 ## 21. Data-only types (`--types data`)
 
 Every loader type that is pure game data — no pixels, no sound, no mesh that
