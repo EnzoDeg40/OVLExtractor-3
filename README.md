@@ -100,7 +100,10 @@ This project addresses both:
 - ✅ **Animated mesh extractor** (`mms` → `.obj`): positions, normals and UVs
   of every keyframe of every animation (format doc §7); exported in one pose.
 - ✅ **People** (`--types people`): guest/staff part groups, parts, heads and
-  their meshes → `.people.json` + `.glb` per mesh (format doc §20).
+  their meshes → `.people.json` + animated `.glb` per mesh: body parts as
+  morph targets, detailed heads skinned on their neck/head bones, every
+  animation of the game (format doc §20). `scripts/place_people.py` puts the
+  vendor in a stall or a ride entrance booth.
 - ✅ **Game data** (`--types data`): the 27 data-only loader types (paths,
   queues, pools, fences, shelters, carried items, research, particles, wild
   animals and their models and clips, people animations, scenery items,

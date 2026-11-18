@@ -544,7 +544,7 @@ int main(int argc, char** argv) {
                    "`font` writes each fct as .font.json + its glyph page; `text` writes every txt string of the pair to one .txt.json; "
                    "`terrain` writes the pair's ground and cliff types (ter) to one .terrain.json; "
                    "`people` writes guest/staff parts, part groups and heads (prt, ppg, phd) to one .people.json "
-                   "plus a .glb per mms / ssk mesh; "
+                   "plus an animated .glb per mms (morph targets) / ssk (skinned head) mesh; "
                    "`data` writes every data-only type with a declarative layout (path / queue / pool types, "
                    "carried items, research categories, particles, animals, animations, scenery items, stalls, "
                    "people parts…) field by field to one .data.json.")

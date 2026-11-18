@@ -730,6 +730,8 @@ animation (§8.7), i.e. what the game shows when the animation starts.
   rct3dump's viewer assumes. Typical stall rig: `Scene Root` (identity),
   the building (`hut`), a spinning sign/prop bone, and `peep01..04` /
   `vendor` marker bones (guest queue and vendor positions, no vertices).
+  21 stalls and the ride entrance `StandardEntrance` (rotated 180°) carry a
+  `vendor` bone; `scripts/place_people.py` puts the vendor there (§20.6).
 - **`local` (BonePositions1) = parent-relative, `world` (BonePositions2) =
   model space**, with `world = local × parent.world` in D3D row-vector
   convention. Verified exactly on IceCreamStall: chocolate `local`
@@ -906,7 +908,6 @@ in [EXTRACTORS.md](EXTRACTORS.md).
 | Item | Impact when solved |
 |---|---|
 | `RCT1_icons:tex` | Referenced by 20 `gsi` of `Main`, defined by no OVL of the install (an unshipped RCT1 icon sheet). |
-| People head placement (glTF) | The pose is decoded (`san` channels Bip01 Neck / Head, §20.5, §21.4); `--types people` still writes the `ssk` heads in bone space. Applying neck × head to place them is an exporter change, not a reading one. |
 | `txs` specular/reflection | Alpha is solved (ftx alpha plane §3.5 + txs class). Still approximate: `*Specular*` → glTF roughness 0.5, `*Chrome*` / `*Reflection*` → metallic 0.8. The environment maps they sample (`chrome:ftx`, `two:ftx`) are not in any OVL — presumably built into the engine — so chrome parts export untextured. |
 | Recolor (glTF) | Recolorable ftx export with their blue/magenta/yellow mask ramps (§3.8). The items' default colours are decoded (`sid` `default_colour_1..3`, §21.5, in `.data.json`); applying them by default in `--types scenery` needs the `sid` → `svd` link across pairs (the sid lives in the Style pair). |
 | `UseAdTexture:ftx` | Placeholder the generic stall signs bind; the game substitutes the chosen advert at runtime. Exported untextured. |
@@ -1949,10 +1950,38 @@ channel 1 Bip01 Head, and the head's transform is [R|t] of the neck times
 - `<ovl>.people.json`: every `prt`, `ppg`, `phd` (fields above; the three
   constants nobody reads keep their `unk` names), every `mms` (counts and its animations: name, keyframes, length) and
   every `ssk` (bones and vertex runs);
-- one `<mesh>.glb` per `mms` (pose `IdleStandard` keyframe 0) and per `ssk`
-  (bone space), with the part's texture embedded when it lives in the same
-  pair (clothes do; `_Skin` textures are separate OVLs). Positions are mirrored
-  on Z like `--types scenery` (§14); UVs address cell 0.
+- one `<mesh>.glb` per `mms` and per `ssk`. Positions are mirrored on Z like
+  `--types scenery` (§14); UVs address cell 0. The part's texture is embedded
+  when it lives in the pair or in a pair it references (`VM01_Body_Main` →
+  `VM01_Body`, `..\TM\TM01_Skin`): 1 640 of 1 799 meshes. The rest name no
+  texture (88) or wear a staff uniform from `StaffUniforms/Standard/Uniforms`,
+  which no part references (the game applies the chosen uniform at run time).
+- **`mms` → morph targets.** The base mesh is `IdleStandard` keyframe 0 (else
+  the first morph). Every keyframe of every morph is one morph target
+  (displacement from the base, named `<anim>.<key>` in `extras.targetNames`),
+  and every morph is one glTF animation named after it: a `weights` channel
+  that moves weight 1 from one keyframe's target to the next, LINEAR, which is
+  the game's lerp between keyframes. The weight output is a sparse accessor
+  (keys × targets values, one non-zero per key). A guest body part has ~1 700
+  targets; the whole `Characters/` tree is ~1.8 GB.
+- **`ssk` → rigidly skinned head.** The `phd`'s `sal` is read from the pair
+  itself (lifeguard) or from a pair it references (`Shared\Head_AM01`). One
+  node per `sal` bone (Bip01 Neck, Bip01 Head, ponytails, glasses) with its
+  parent; every vertex is bound with weight 1 to its bone and the inverse bind
+  matrices are identity, because `ssk` vertices are already in bone space.
+  Rest pose = `IdleStandard` key 0; every `san` of the list is a glTF
+  animation (translation + rotation per bone, R = (x, y, x × y) mirrored
+  with S·R·S). The head animations carry the same names as the body morphs,
+  so playing "Walk" on body, legs and head together keeps the head on the
+  neck (checked by rendering AM01 walking and AF01 `TurnLook`).
+
+`scripts/place_people.py` stands a person on a marker bone of another glb:
+`--vendor VM01` takes the vendor's five L1 parts and parents them to the
+`vendor` bone (§8.6) of a stall or of `StandardEntrance` (the ticket booth of
+every ride entrance), merging same-named part animations into `Vendor_<anim>`.
+The vendor animations are `Serve`, `TakeMoney`, `IdleStackShelfs` and
+`IdleBored`; at the bone's identity orientation the vendor faces out of the
+stall's serving window and out of the booth's counter, as in the game.
 
 
 ## 21. Data-only types (`--types data`)

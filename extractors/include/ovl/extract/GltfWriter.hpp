@@ -33,6 +33,12 @@ struct Material {
     std::string            extras_json;      // optional raw JSON object for "extras"
 };
 
+// Morph target: per-vertex displacements from the base mesh.
+struct MorphTarget {
+    std::vector<float>         positions;    // 3 per vertex
+    std::vector<float>         normals;      // 3 per vertex (optional)
+};
+
 struct Primitive {
     std::vector<float>         positions;    // 3 per vertex
     std::vector<float>         normals;      // 3 per vertex (optional)
@@ -40,12 +46,14 @@ struct Primitive {
     std::vector<std::uint16_t> joints;       // 4 per vertex (optional, skinned)
     std::vector<float>         weights;      // 4 per vertex (optional, skinned)
     std::vector<std::uint32_t> indices;      // triangle list
+    std::vector<MorphTarget>   targets;      // optional
     int                        material = -1;
 };
 
 struct Mesh {
-    std::string            name;
-    std::vector<Primitive> primitives;
+    std::string              name;
+    std::vector<Primitive>   primitives;
+    std::vector<std::string> target_names;   // written as extras.targetNames
 };
 
 struct Node {
@@ -70,6 +78,12 @@ struct Channel {
     bool                rotation = false;   // false = translation
     std::vector<float>  times;
     std::vector<float>  values;             // 3 (translation) or 4 (rotation xyzw) per key
+    // Morph weights instead of a transform: `weight_count` weights per key,
+    // all 0 except the (flat index, value) pairs in sparse_index / values
+    // (written as a sparse accessor, indices strictly increasing).
+    bool                         weights = false;
+    std::uint32_t                weight_count = 0;
+    std::vector<std::uint32_t>   sparse_index;
 };
 
 struct Animation {

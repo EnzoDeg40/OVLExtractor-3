@@ -212,6 +212,20 @@ struct Bin {
         return static_cast<int>(accessors.size()) - 1;
     }
 
+    // SCALAR float accessor of `count` values, all 0 except values[k] at
+    // flat index idx[k] (sparse, no base bufferView).
+    int add_sparse_floats(std::size_t count, const std::vector<std::uint32_t>& idx,
+                          const std::vector<float>& values) {
+        int iv = add_view(idx.data(), idx.size() * 4, 0);
+        int vv = add_view(values.data(), values.size() * 4, 0);
+        accessors.push_back("{\"componentType\":5126,\"count\":" + std::to_string(count) +
+                            ",\"type\":\"SCALAR\",\"sparse\":{\"count\":" + std::to_string(idx.size()) +
+                            ",\"indices\":{\"bufferView\":" + std::to_string(iv) +
+                            ",\"componentType\":5125},\"values\":{\"bufferView\":" +
+                            std::to_string(vv) + "}}}");
+        return static_cast<int>(accessors.size()) - 1;
+    }
+
     int add_indices(const std::vector<std::uint32_t>& v) {
         int view = add_view(v.data(), v.size() * 4, 34963);
         accessors.push_back("{\"bufferView\":" + std::to_string(view) +
@@ -295,9 +309,27 @@ bool write_glb(const std::filesystem::path& path, const Scene& sc, std::string& 
             std::string pj = "{\"attributes\":{" + attrs + "},\"indices\":" +
                              std::to_string(bin.add_indices(p.indices)) + ",\"mode\":4";
             if (p.material >= 0) pj += ",\"material\":" + std::to_string(p.material);
+            if (!p.targets.empty()) {
+                std::vector<std::string> tj;
+                for (const auto& t : p.targets) {
+                    // POSITION targets need min/max (glTF 2.0 §3.7.2.1).
+                    std::string a = "{\"POSITION\":" +
+                        std::to_string(bin.add_floats(t.positions, 3, "VEC3", 34962, true));
+                    if (!t.normals.empty())
+                        a += ",\"NORMAL\":" + std::to_string(bin.add_floats(t.normals, 3, "VEC3", 34962, false));
+                    tj.push_back(a + "}");
+                }
+                pj += ",\"targets\":[" + join(tj) + "]";
+            }
             prims.push_back(pj + "}");
         }
-        meshes.push_back("{\"name\":" + jstr(me.name) + ",\"primitives\":[" + join(prims) + "]}");
+        std::string mj = "{\"name\":" + jstr(me.name) + ",\"primitives\":[" + join(prims) + "]";
+        if (!me.target_names.empty()) {
+            std::vector<std::string> names;
+            for (const auto& n : me.target_names) names.push_back(jstr(n));
+            mj += ",\"extras\":{\"targetNames\":[" + join(names) + "]}";
+        }
+        meshes.push_back(mj + "}");
     }
 
     std::vector<std::vector<int>> children(sc.nodes.size());
@@ -342,12 +374,15 @@ bool write_glb(const std::filesystem::path& path, const Scene& sc, std::string& 
         for (const auto& c : a.channels) {
             if (c.times.empty()) continue;
             int in = bin.add_floats(c.times, 1, "SCALAR", 0, true);
-            int out = bin.add_floats(c.values, c.rotation ? 4 : 3, c.rotation ? "VEC4" : "VEC3", 0, false);
+            int out = c.weights
+                ? bin.add_sparse_floats(c.times.size() * c.weight_count, c.sparse_index, c.values)
+                : bin.add_floats(c.values, c.rotation ? 4 : 3, c.rotation ? "VEC4" : "VEC3", 0, false);
+            const char* path = c.weights ? "weights" : c.rotation ? "rotation" : "translation";
             samplers.push_back("{\"input\":" + std::to_string(in) + ",\"output\":" +
                                std::to_string(out) + ",\"interpolation\":\"LINEAR\"}");
             channels.push_back("{\"sampler\":" + std::to_string(samplers.size() - 1) +
                                ",\"target\":{\"node\":" + std::to_string(c.node) +
-                               ",\"path\":\"" + (c.rotation ? "rotation" : "translation") + "\"}}");
+                               ",\"path\":\"" + path + "\"}}");
         }
         if (channels.empty()) continue;
         anims.push_back("{\"name\":" + jstr(a.name) + ",\"samplers\":[" + join(samplers) +

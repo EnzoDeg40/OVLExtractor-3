@@ -6,12 +6,15 @@
 #include "ovl/extract/ShapeReader.hpp"
 #include "ovl/extract/TextureExtractor.hpp"
 
+#include <array>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -206,17 +209,41 @@ bool read_head(const OvlParser& parser, std::uint32_t base, HeadRec& h) {
 
 // ------------------------------------------------------------ glTF output
 
-// Every `tex` of the pair, decoded once and turned upright (docs §4.3).
+// Paths of the pairs `parser` references ("..\\TM\\TM01_Skin", "Shared\\Head_AM01"),
+// resolved against the pair's folder.
+std::vector<std::filesystem::path> referenced_pairs(const OvlParser& parser) {
+    std::vector<std::filesystem::path> out;
+    const auto dir = std::filesystem::path(parser.side(OvlSide::Common).ovlname).parent_path();
+    for (std::size_t sd = 0; sd < (parser.has_unique() ? 2u : 1u); ++sd)
+        for (const auto& ref : parser.side(static_cast<OvlSide>(sd)).references) {
+            std::string f = ref.file;
+            for (auto& c : f) if (c == '\\') c = '/';
+            out.push_back((dir / f).lexically_normal());
+        }
+    return out;
+}
+
+// A `tex` of the pair or of a pair it references (skins and uniforms live in
+// their own pairs: VM01_Body_Main uses VM01_Body and ..\TM\TM01_Skin), turned
+// upright (docs §4.3).
 class Textures {
 public:
     explicit Textures(const OvlParser& parser) : parser_(parser) {}
     int image(gltf::Scene& sc, const std::string& tex) {
         if (tex.empty()) return -1;
+        const OvlParser* owner = &parser_;
         auto ref = find_linked(parser_, tex + ":tex");
+        if (!ref) {
+            load_references();
+            for (const auto& other : refs_) {
+                ref = find_linked(*other, tex + ":tex");
+                if (ref) { owner = other.get(); break; }
+            }
+        }
         if (!ref) return -1;
         gltf::Image im;
         std::vector<std::uint8_t> bgra;
-        if (!TextureExtractor::decode_tex_bgra(parser_, ref->side, ref->index,
+        if (!TextureExtractor::decode_tex_bgra(*owner, ref->side, ref->index,
                                                im.width, im.height, bgra))
             return -1;
         TextureExtractor::flip_rows(im.width, im.height, bgra);
@@ -232,7 +259,18 @@ public:
         return static_cast<int>(sc.images.size()) - 1;
     }
 private:
+    void load_references() {
+        if (loaded_) return;
+        loaded_ = true;
+        for (const auto& path : referenced_pairs(parser_)) {
+            auto p = std::make_unique<OvlParser>();
+            try { p->parse(path); } catch (...) { continue; }
+            refs_.push_back(std::move(p));
+        }
+    }
     const OvlParser& parser_;
+    bool loaded_ = false;
+    std::vector<std::unique_ptr<OvlParser>> refs_;
 };
 
 // One-mesh .glb. Positions mirrored on Z (Direct3D → glTF, as SceneryExtractor
@@ -241,7 +279,10 @@ bool write_mesh_glb(const std::filesystem::path& path, const std::string& name,
                     const std::vector<ShapeVertex>& verts,
                     const std::vector<std::uint32_t>& indices,
                     int image_tex, gltf::Scene sc, const std::string& extras,
-                    std::string& err) {
+                    std::string& err,
+                    std::vector<gltf::MorphTarget> targets = {},
+                    std::vector<std::string> target_names = {},
+                    std::vector<std::uint16_t> joints = {}) {
     sc.name = name;
     gltf::Material mat;
     mat.name = name;
@@ -258,15 +299,213 @@ bool write_mesh_glb(const std::filesystem::path& path, const std::string& name,
     // Mirroring flips the winding: swap two corners of each triangle.
     for (std::size_t t = 0; t + 2 < indices.size(); t += 3)
         p.indices.insert(p.indices.end(), {indices[t], indices[t + 2], indices[t + 1]});
+    p.targets = std::move(targets);
+    if (!joints.empty() && joints.size() == verts.size() * 4) {
+        p.joints = std::move(joints);
+        for (std::size_t v = 0; v < verts.size(); ++v) p.weights.insert(p.weights.end(), {1, 0, 0, 0});
+    }
     gltf::Mesh mesh;
     mesh.name = name;
+    mesh.target_names = std::move(target_names);
     mesh.primitives.push_back(std::move(p));
     sc.meshes.push_back(std::move(mesh));
+    // The mesh node is node 0; nodes already in `sc` (skeleton) follow it.
     gltf::Node node;
     node.name = name;
     node.mesh = 0;
-    sc.nodes.push_back(node);
+    if (!sc.skins.empty()) node.skin = 0;
+    for (auto& n : sc.nodes) if (n.parent >= 0) ++n.parent;
+    for (auto& s : sc.skins) for (int& j : s.joints) ++j;
+    for (auto& a : sc.animations)
+        for (auto& c : a.channels) if (!c.weights) ++c.node;   // weights target the mesh node
+    sc.nodes.insert(sc.nodes.begin(), node);
     return gltf::write_glb(path, sc, err);
+}
+
+// ------------------------------------------------------------ sal / san (§21.4)
+
+// One key of one channel of a SimpleAnim: bone translation in its parent and
+// rotation columns x, y (z = x × y), Direct3D space.
+struct SanKey { float t[3]; float x[3]; float y[3]; };
+
+struct SanAnim {
+    std::string                       name;
+    std::vector<float>                times;
+    std::vector<std::vector<SanKey>>  channels;   // [channel][key]
+};
+
+// SimpleAnimList (sal, 40 B): bone_count, char** names, i32* parents,
+// 4 × u32 0, anim_count, char** anim names, san&[anim_count].
+struct SalRec {
+    std::string              symbol;
+    std::vector<std::string> bones;
+    std::vector<int>         parents;
+    std::vector<SanAnim>     anims;
+};
+
+// SimpleAnim (san, 16 B): key_count, channel_count, f32* times,
+// 24 B records key-major (f32[3] translation, i16[3] x axis, i16[3] y axis).
+bool read_san(const OvlParser& parser, std::uint32_t base, SanAnim& a) {
+    auto r = open_at(parser, base);
+    if (!r) return false;
+    const std::uint32_t keys = r->read_u32(), chans = r->read_u32();
+    const std::uint32_t times = r->read_u32(), recs = r->read_u32();
+    if (keys == 0 || keys > 4096 || chans == 0 || chans > 16) return false;
+    auto tr = open_at(parser, times);
+    auto vr = open_at(parser, recs);
+    if (!tr || !vr) return false;
+    for (std::uint32_t k = 0; k < keys; ++k) a.times.push_back(tr->read_f32());
+    a.channels.assign(chans, std::vector<SanKey>(keys));
+    for (std::uint32_t k = 0; k < keys; ++k)
+        for (std::uint32_t c = 0; c < chans; ++c) {
+            SanKey& key = a.channels[c][k];
+            for (float& f : key.t) f = vr->read_f32();
+            for (float& f : key.x) f = static_cast<float>(static_cast<std::int16_t>(vr->read_u16())) / 32767.0f;
+            for (float& f : key.y) f = static_cast<float>(static_cast<std::int16_t>(vr->read_u16())) / 32767.0f;
+        }
+    return true;
+}
+
+bool read_sal(const OvlParser& parser, std::uint32_t base, SalRec& s) {
+    auto r = open_at(parser, base);
+    if (!r) return false;
+    const std::uint32_t bones = r->read_u32(), names = r->read_u32(), parents = r->read_u32();
+    r->seek(r->tell() + 16);
+    const std::uint32_t anims = r->read_u32(), anim_names = r->read_u32(), refs = r->read_u32();
+    if (bones == 0 || bones > 16 || anims > 4096) return false;
+    auto nr = open_at(parser, names);
+    auto pr = open_at(parser, parents);
+    auto ar = open_at(parser, anim_names);
+    if (!nr || !pr || !ar) return false;
+    for (std::uint32_t b = 0; b < bones; ++b) {
+        s.bones.push_back(string_at_slot(parser, nr->read_u32(), names + b * 4));
+        s.parents.push_back(static_cast<std::int32_t>(pr->read_u32()));
+    }
+    for (std::uint32_t k = 0; k < anims; ++k) {
+        SanAnim a;
+        a.name = string_at_slot(parser, ar->read_u32(), anim_names + k * 4);
+        auto san = find_linked(parser, resolved_symbol_at(parser, refs + k * 4));
+        if (!san) continue;
+        const std::uint32_t at = parser.side(san->side).linkedfiles[san->index].loaderreference.datapointer;
+        if (read_san(parser, at, a)) s.anims.push_back(std::move(a));
+    }
+    return true;
+}
+
+// Every sal of `pair` into `out`.
+void collect_sals(const OvlParser& pair, const ExtractContext& ctx, std::map<std::string, SalRec>& out) {
+    for (std::size_t s2 = 0; s2 < (pair.has_unique() ? 2u : 1u); ++s2) {
+        auto side = static_cast<OvlSide>(s2);
+        const auto& d = pair.side(side);
+        for (std::size_t i = 0; i < d.linkedfiles.size(); ++i) {
+            if (pair.loader_by_id(d.linkedfiles[i].loaderreference.loadernumber, side).tag != "sal")
+                continue;
+            SalRec rec;
+            rec.symbol = linked_symbol(pair, side, i, false);
+            if (read_sal(pair, d.linkedfiles[i].loaderreference.datapointer, rec))
+                out.emplace(lower(rec.symbol), std::move(rec));
+            else
+                ctx.log("sal " + rec.symbol + ": unreadable");
+        }
+    }
+}
+
+// Every sal of this pair and of the pairs it references: heads keep their
+// animation list in Characters/<group>/Shared/Head_* ("Shared\Head_AM01"),
+// the lifeguard in its own Head_Main pair.
+std::map<std::string, SalRec> head_sals(const OvlParser& parser, const ExtractContext& ctx) {
+    std::map<std::string, SalRec> out;
+    collect_sals(parser, ctx, out);
+    for (const auto& path : referenced_pairs(parser)) {
+        OvlParser other;
+        try { other.parse(path); } catch (...) { continue; }
+        collect_sals(other, ctx, out);
+    }
+    return out;
+}
+
+// glTF rotation (x y z w) of the Direct3D rotation with columns x, y, x × y,
+// mirrored on Z (M' = S M S, S = diag(1, 1, -1)).
+std::array<float, 4> mirrored_quat(const float* x, const float* y) {
+    const float z[3] = {x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]};
+    // m[row][col], columns x, y, z, then S M S flips the signs of (0,2),(1,2),(2,0),(2,1).
+    float m[3][3] = {{x[0], y[0], -z[0]}, {x[1], y[1], -z[1]}, {-x[2], -y[2], z[2]}};
+    float qw, qx, qy, qz;
+    const float tr = m[0][0] + m[1][1] + m[2][2];
+    if (tr > 0) {
+        float s = std::sqrt(tr + 1.0f) * 2;
+        qw = 0.25f * s; qx = (m[2][1] - m[1][2]) / s; qy = (m[0][2] - m[2][0]) / s; qz = (m[1][0] - m[0][1]) / s;
+    } else if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) {
+        float s = std::sqrt(1.0f + m[0][0] - m[1][1] - m[2][2]) * 2;
+        qw = (m[2][1] - m[1][2]) / s; qx = 0.25f * s; qy = (m[0][1] + m[1][0]) / s; qz = (m[0][2] + m[2][0]) / s;
+    } else if (m[1][1] > m[2][2]) {
+        float s = std::sqrt(1.0f + m[1][1] - m[0][0] - m[2][2]) * 2;
+        qw = (m[0][2] - m[2][0]) / s; qx = (m[0][1] + m[1][0]) / s; qy = 0.25f * s; qz = (m[1][2] + m[2][1]) / s;
+    } else {
+        float s = std::sqrt(1.0f + m[2][2] - m[0][0] - m[1][1]) * 2;
+        qw = (m[1][0] - m[0][1]) / s; qx = (m[0][2] + m[2][0]) / s; qy = (m[1][2] + m[2][1]) / s; qz = 0.25f * s;
+    }
+    const float n = std::sqrt(qw * qw + qx * qx + qy * qy + qz * qz);
+    return {qx / n, qy / n, qz / n, qw / n};
+}
+
+// Rigidly skinned head: one node per sal bone (indices from 0).
+// Vertices stay in their bone's space with identity inverse bind matrices, so
+// the joint's world matrix places them (docs §20.5). Rest pose = key 0 of
+// `pose`; every san of the list becomes a glTF animation.
+void build_head_scene(const SimpleSkin& k, const SalRec& sal, int pose, gltf::Scene& sc,
+                      std::vector<std::uint16_t>& joints, std::string& warn) {
+    std::vector<int> joint_of_bone;   // ssk bone → sal channel
+    for (const auto& b : k.bones) {
+        int c = -1;
+        for (std::size_t i = 0; i < sal.bones.size(); ++i)
+            if (lower(sal.bones[i]) == lower(b.name)) c = static_cast<int>(i);
+        if (c < 0) warn += " bone '" + b.name + "' not in " + sal.symbol + ";";
+        joint_of_bone.push_back(c < 0 ? 0 : c);
+    }
+    for (std::size_t b = 0; b < k.bones.size(); ++b)
+        for (std::uint32_t v = 0; v < k.bones[b].vertex_count; ++v)
+            joints.insert(joints.end(), {static_cast<std::uint16_t>(joint_of_bone[b]), 0, 0, 0});
+    const SanAnim* rest = pose >= 0 ? &sal.anims[static_cast<std::size_t>(pose)] : nullptr;
+    gltf::Skin skin;
+    skin.name = sal.symbol;
+    for (std::size_t i = 0; i < sal.bones.size(); ++i) {
+        gltf::Node n;
+        n.name = sal.bones[i];
+        n.parent = sal.parents[i];
+        if (rest && i < rest->channels.size()) {
+            const SanKey& key = rest->channels[i][0];
+            n.translation = {key.t[0], key.t[1], -key.t[2]};
+            n.rotation = mirrored_quat(key.x, key.y);
+        }
+        sc.nodes.push_back(n);   // skeleton node i (write_mesh_glb puts the mesh node first)
+        skin.joints.push_back(static_cast<int>(i));
+        skin.inverse_bind.push_back({1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1});
+    }
+    sc.skins.push_back(skin);
+    for (const auto& a : sal.anims) {
+        gltf::Animation anim;
+        anim.name = a.name;
+        std::vector<float> times;
+        for (float t : a.times) {
+            if (!times.empty() && t <= times.back()) t = times.back() + 1e-4f;
+            times.push_back(t);
+        }
+        for (std::size_t c = 0; c < a.channels.size() && c < sal.bones.size(); ++c) {
+            gltf::Channel tc, rc;
+            tc.node = rc.node = static_cast<int>(c);
+            rc.rotation = true;
+            tc.times = rc.times = times;
+            for (const auto& key : a.channels[c]) {
+                tc.values.insert(tc.values.end(), {key.t[0], key.t[1], -key.t[2]});
+                auto q = mirrored_quat(key.x, key.y);
+                rc.values.insert(rc.values.end(), q.begin(), q.end());
+            }
+            anim.channels.push_back(std::move(tc));
+            anim.channels.push_back(std::move(rc));
+        }
+        sc.animations.push_back(std::move(anim));
+    }
 }
 
 }  // namespace
@@ -429,15 +668,18 @@ ExtractResult PeopleExtractor::extract(const OvlParser& parser, const ExtractCon
         return it == mesh_texture.end() ? std::string() : it->second;
     };
     auto emit = [&](const std::string& symbol, const std::vector<ShapeVertex>& verts,
-                    const std::vector<std::uint32_t>& indices, const std::string& extras) {
+                    const std::vector<std::uint32_t>& indices, const std::string& extras,
+                    gltf::Scene sc = {}, std::vector<gltf::MorphTarget> targets = {},
+                    std::vector<std::string> target_names = {},
+                    std::vector<std::uint16_t> joints = {}) {
         auto path = ctx.output_dir / (sanitize(symbol) + ".glb");
         if (!ctx.overwrite && std::filesystem::exists(path)) return;
-        gltf::Scene sc;
         const std::string tex = texture_of(symbol);
         int img = textures.image(sc, tex);
         std::string err;
         std::string ex = "{\"texture\": " + js(tex) + (extras.empty() ? "" : ", " + extras) + "}";
-        if (write_mesh_glb(path, symbol, verts, indices, img, std::move(sc), ex, err)) {
+        if (write_mesh_glb(path, symbol, verts, indices, img, std::move(sc), ex, err,
+                           std::move(targets), std::move(target_names), std::move(joints))) {
             ++res.files_written;
             ctx.log("wrote " + path.filename().string());
         } else {
@@ -456,13 +698,96 @@ ExtractResult PeopleExtractor::extract(const OvlParser& parser, const ExtractCon
             ctx.log(m.symbol + ": " + err);
             continue;
         }
-        emit(m.symbol, verts, m.indices, "\"pose\": " + js(m.morphs[morph].name));
+        // Every keyframe of every morph becomes a morph target (displacement
+        // from the base pose); each morph becomes a glTF animation that moves
+        // weight 1 from one keyframe's target to the next (the game lerps
+        // positions between keyframes the same way, docs §7.4).
+        gltf::Scene sc;
+        std::vector<gltf::MorphTarget> targets;
+        std::vector<std::string> names;
+        std::uint32_t total = 0;
+        for (const auto& mo : m.morphs) total += static_cast<std::uint32_t>(mo.times.size());
+        bool ok = true;
+        for (std::size_t a = 0; a < m.morphs.size() && ok; ++a) {
+            const auto& mo = m.morphs[a];
+            gltf::Animation anim;
+            anim.name = mo.name;
+            gltf::Channel ch;
+            ch.node = 0;
+            ch.weights = true;
+            ch.weight_count = total;
+            for (std::size_t k = 0; k < mo.times.size(); ++k) {
+                std::vector<ShapeVertex> pose;
+                if (!morph_pose(parser, m, a, k, pose, err) || pose.size() != verts.size()) {
+                    ok = false;
+                    break;
+                }
+                gltf::MorphTarget t;
+                t.positions.reserve(pose.size() * 3);
+                t.normals.reserve(pose.size() * 3);
+                for (std::size_t v = 0; v < pose.size(); ++v) {
+                    t.positions.insert(t.positions.end(),
+                        {pose[v].pos[0] - verts[v].pos[0], pose[v].pos[1] - verts[v].pos[1],
+                         -(pose[v].pos[2] - verts[v].pos[2])});
+                    t.normals.insert(t.normals.end(),
+                        {pose[v].normal[0] - verts[v].normal[0], pose[v].normal[1] - verts[v].normal[1],
+                         -(pose[v].normal[2] - verts[v].normal[2])});
+                }
+                const auto target = static_cast<std::uint32_t>(targets.size());
+                targets.push_back(std::move(t));
+                names.push_back(mo.name + "." + std::to_string(k));
+                // glTF wants strictly increasing key times.
+                float time = mo.times[k];
+                if (!ch.times.empty() && time <= ch.times.back()) time = ch.times.back() + 1e-4f;
+                ch.sparse_index.push_back(static_cast<std::uint32_t>(ch.times.size()) * total + target);
+                ch.values.push_back(1.0f);
+                ch.times.push_back(time);
+            }
+            anim.channels.push_back(std::move(ch));
+            sc.animations.push_back(std::move(anim));
+        }
+        if (!ok) {
+            ++res.errors;
+            ctx.log(m.symbol + ": " + err);
+            continue;
+        }
+        emit(m.symbol, verts, m.indices,
+             "\"pose\": " + js(m.morphs[morph].name) + ", \"morph_targets\": " + std::to_string(total),
+             std::move(sc), std::move(targets), std::move(names));
     }
+    // Heads: the sal named by the phd lives in a referenced pair (Shared/Head_*).
+    std::map<std::string, SalRec> sals;
+    std::map<std::string, std::string> skin_sal;   // ssk (lower) → sal (lower)
+    for (const auto& h : heads)
+        for (const auto& lod : h.skins)
+            for (const auto& k : lod)
+                if (!k.empty() && !h.animations.empty()) skin_sal.emplace(lower(k), lower(h.animations));
+    if (!skins.empty() && !skin_sal.empty()) sals = head_sals(parser, ctx);
     for (const auto& k : skins) {
         std::string bones = "\"bones\": [";
         for (std::size_t b = 0; b < k.bones.size(); ++b)
             bones += (b ? ", " : "") + js(k.bones[b].name);
-        emit(k.symbol, k.verts, k.indices, bones + "], \"space\": \"bone-local\"");
+        bones += "]";
+        auto si = skin_sal.find(lower(k.symbol));
+        auto sal = si == skin_sal.end() ? sals.end() : sals.find(si->second);
+        if (sal == sals.end() || sal->second.anims.empty()) {
+            if (si != skin_sal.end()) ctx.log(k.symbol + ": head animations " + si->second + " not found, bone space");
+            emit(k.symbol, k.verts, k.indices, bones + ", \"space\": \"bone-local\"");
+            continue;
+        }
+        int pose = -1;
+        for (std::size_t a = 0; a < sal->second.anims.size(); ++a)
+            if (lower(sal->second.anims[a].name) == "idlestandard") pose = static_cast<int>(a);
+        if (pose < 0) pose = 0;
+        gltf::Scene sc;
+        std::vector<std::uint16_t> joints;
+        std::string warn;
+        build_head_scene(k, sal->second, pose, sc, joints, warn);
+        if (!warn.empty()) ctx.log(k.symbol + ":" + warn);
+        emit(k.symbol, k.verts, k.indices,
+             bones + ", \"space\": \"skinned\", \"animations\": " + js(sal->second.symbol) +
+             ", \"pose\": " + js(sal->second.anims[pose].name),
+             std::move(sc), {}, {}, std::move(joints));
     }
     return res;
 }

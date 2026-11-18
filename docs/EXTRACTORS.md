@@ -432,10 +432,16 @@ For the `Characters/` OVLs (format doc §20). Per pair it writes
 groups with their person type / sub type / slot, selection weight, optional
 part chances and three clothes and three swimsuit LODs; heads with their hat
 and face attachment matrices and 12 `ssk`; every `mms` with its animation list; every `ssk` with
-its bone runs) and one `.glb` per `mms` (pose `IdleStandard` keyframe 0) and
-per `ssk` (bone space). The part's `tex` is embedded when it is in the same
-pair, upright, its UVs on palette cell 0 (top-left). A whole-folder run
-over `Characters/` (598 pairs) writes 1 799 meshes with no error.
+its bone runs) and one `.glb` per `mms` and per `ssk`, animated: an `mms`
+becomes morph targets (one per keyframe) with one glTF animation per morph
+(sparse `weights` channels), an `ssk` head becomes a rigidly skinned mesh on
+its `sal` bones with one glTF animation per `san` (format doc §20.6). The
+part's `tex` is embedded when it is in the pair or in a pair it references,
+upright, its UVs on palette cell 0 (top-left). A whole-folder run over
+`Characters/` (598 pairs) writes 1 799 meshes (785 morph, 1 012 skinned
+heads, 69 548 + head animations) with no error.
+`scripts/place_people.py` parents a person's parts to the `vendor` bone of a
+stall or ride entrance glb.
 
 Assembling one person means reading several pairs: the `ppg` (`_Stub`) names
 the `prt` (`_Main`), whose skin parts use the `_Skin` texture of the head.

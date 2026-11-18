@@ -156,3 +156,52 @@ TEST_CASE("write_glb produces a well-formed GLB container", "[gltf]") {
     CHECK(le32(bin) % 4 == 0);
     CHECK(bin + 8 + le32(bin) == b.size());
 }
+
+TEST_CASE("write_glb writes morph targets and sparse weight animations", "[gltf]") {
+    gltf::Scene sc;
+    sc.name = "morph";
+    gltf::Mesh m;
+    m.name = "morph";
+    m.target_names = {"Walk.0", "Walk.1"};
+    gltf::Primitive p;
+    p.positions = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+    p.indices = {0, 1, 2};
+    for (int t = 0; t < 2; ++t) {
+        gltf::MorphTarget mt;
+        mt.positions = {0, float(t), 0, 0, 0, 0, 0, 0, 0};
+        p.targets.push_back(mt);
+    }
+    m.primitives.push_back(p);
+    sc.meshes.push_back(m);
+    gltf::Node n;
+    n.name = "morph";
+    n.mesh = 0;
+    sc.nodes.push_back(n);
+    gltf::Animation a;
+    a.name = "Walk";
+    gltf::Channel c;
+    c.node = 0;
+    c.weights = true;
+    c.weight_count = 2;
+    c.times = {0.0f, 0.5f};
+    c.sparse_index = {0, 3};   // key 0 → target 0, key 1 → target 1
+    c.values = {1.0f, 1.0f};
+    a.channels.push_back(c);
+    sc.animations.push_back(a);
+
+    auto path = std::filesystem::temp_directory_path() / "ovl_test_morph.glb";
+    std::string err;
+    REQUIRE(gltf::write_glb(path, sc, err));
+    std::ifstream f(path, std::ios::binary);
+    std::vector<std::uint8_t> b((std::istreambuf_iterator<char>(f)), {});
+    std::filesystem::remove(path);
+    const std::uint32_t json_len = std::uint32_t{b[12]} | (std::uint32_t{b[13]} << 8) |
+                                   (std::uint32_t{b[14]} << 16) | (std::uint32_t{b[15]} << 24);
+    std::string json(reinterpret_cast<const char*>(&b[20]), json_len);
+    CHECK(json.find("\"targets\":[{\"POSITION\":") != std::string::npos);
+    CHECK(json.find("\"targetNames\":[\"Walk.0\",\"Walk.1\"]") != std::string::npos);
+    CHECK(json.find("\"path\":\"weights\"") != std::string::npos);
+    // 2 keys × 2 weights, 2 of them non-zero, no base bufferView.
+    CHECK(json.find("{\"componentType\":5126,\"count\":4,\"type\":\"SCALAR\",\"sparse\":{\"count\":2,") !=
+          std::string::npos);
+}
