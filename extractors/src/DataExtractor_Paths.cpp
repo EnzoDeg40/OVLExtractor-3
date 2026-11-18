@@ -11,7 +11,7 @@
 // Sources: libOVLng path.h / ManagerPTD / ManagerQTD / stall.h / attraction.h /
 // ManagerCHG; rerct3 research/re/loader-structs.md (PathType/QueueType byte
 // verification, EnclosureType scenery loop); the Mac game's consumers in
-// decompile/ghidra/decompiled.c (all loaders are no-op relocators, the
+// decompile/mac/ghidra/decompiled.c (all loaders are no-op relocators, the
 // consumers read the on-disk struct through FUN_1001f2550 = resolve a 32-bit
 // relocated slot):
 //   PathType:   FUN_100... path type resolve (~line 1067640): 19x4 pieces at

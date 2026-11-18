@@ -5,7 +5,7 @@
 //
 // Sources: libOVLng carrieditems.h / wildanimalitem.h / ManagerCID.cpp, rerct3
 // research (inventions.md, particles.md, animals.md), and the consumers in the
-// Mac build (decompile/ghidra/decompiled.c), quoted per field below.
+// Mac build (decompile/mac/ghidra/decompiled.c), quoted per field below.
 #include "ovl/extract/Layout.hpp"
 
 #include <cstdio>

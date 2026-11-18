@@ -2010,7 +2010,7 @@ tag and reports, per tag, objects with issues and the fields still named
 
 All 27 tags pass on every object of the Mac Complete Edition (12 819
 objects). `unk_*` names are left only on values for which no reader was
-found in the Mac game (`decompile/ghidra/decompiled.c`), or whose reader is
+found in the Mac game (`decompile/mac/ghidra/decompiled.c`), or whose reader is
 known but not its meaning (then named in the notes); each is listed in its
 section with its values. Field names come from the game's consumers
 first, libOVLng (`include/*.h`, `Manager*.cpp`) and rerct3 second, value
@@ -2023,7 +2023,7 @@ consumers read are file offsets.
 
 Two header words of the symbol and loader-reference tables (chunk 2,
 `core/include/ovl/OvlTypes.hpp`) are really two `u16` each, as the Mac
-loader reads them (`decompile/ovl/README.md`, "Symboles et résolution"):
+loader reads them (`decompile/mac/ovl/README.md`, "Symboles et résolution"):
 
 | Record | +8 u16 | +0xA u16 |
 |---|---|---|
@@ -2033,7 +2033,7 @@ loader reads them (`decompile/ovl/README.md`, "Symboles et résolution"):
 `ispointer` is 1 exactly when a loader reference owns the symbol (its data
 is a loader object) and 0 for the plain data symbols, all `:flt` / `:int`
 (154 of 100 688 symbols over the install: v1 48, v4 40, v5 66). The game
-copies it into its symbol index (`decompile/ovl/ovl_symbols.h`
+copies it into its symbol index (`decompile/mac/ovl/ovl_symbols.h`
 `ovl_build_index_entry`, entry +0xC), but no read of it was found in the lookup
 FUN_100204834; the data symbols are found as the last slice of the index.
 The v4 entry is the same 16 B as v5: `{name, data, u16, u16, u32 hash}`
@@ -2187,7 +2187,7 @@ is inferred from the call shapes, not traced into the callee.
 
 Layouts are in `extractors/src/DataExtractor_Items.cpp` (`register_items`). `ovl_layout_check` reports 0 issues for all
 7 tags (362 objects). Every loader here is a relocate-only no-op, so the struct on disk is the struct the consumer
-reads. "Mac FUN_x" means `decompile/ghidra/decompiled.c`. All pointers in the Mac binary are 32-bit OVL handles,
+reads. "Mac FUN_x" means `decompile/mac/ghidra/decompiled.c`. All pointers in the Mac binary are 32-bit OVL handles,
 resolved with `FUN_1001f2550`.
 
 #### `cid` — CarriedItem (179 objects, 4 pairs)
@@ -2370,7 +2370,7 @@ Stats (36 B): `prey_count`, `prey` (→ char*[n] species names), `breeding_happi
 
 Static reading found no reader for the variant words: WildAnimalVisual (+0xD8) reads +0x00, +0x04, +0x08..+0x10,
 +0x50 and +0x54 only, and the callers of Mac FUN_1005539aa read species fields only. The variant is reached another
-way: a page-protection watch of the running game (RunDownZoo, `decompile/ovl/TYPES.md` §3) caught the readers of
+way: a page-protection watch of the running game (RunDownZoo, `decompile/mac/ovl/TYPES.md` §3) caught the readers of
 +0x18, +0x28 and +0x4C above. The game reads the variant through a family of getters
 (Mac FUN_100761608 … FUN_100765886, each one switching on animal+300); among them FUN_100761928 (+0x2C, `crate`),
 FUN_1007619d8 (+0x14), FUN_100762c6a … FUN_100762d5a (+0x34, +0x38, +0x3C, +0x40) and FUN_100762daa /
@@ -2417,7 +2417,7 @@ Thought (12 B): +0 `thought` (id the guest code asks for), +4 `text_count`, +8 �
 ### 21.4 Animations and wild-animal models
 
 Layouts in `extractors/src/DataExtractor_Anims.cpp` (`register_anims`). `ovl_layout_check` → 0 issues on
-all five tags. Evidence: Mac decompile (`decompile/ghidra/decompiled.c`) + whole-corpus statistics.
+all five tags. Evidence: Mac decompile (`decompile/mac/ghidra/decompiled.c`) + whole-corpus statistics.
 
 #### `san` — SimpleAnim (3 010 objects, 14 pairs)
 
@@ -2737,7 +2737,7 @@ V in their own pair, SW (type 0x30B..0x30D, W attraction) in Style/Vanilla/Style
 ### 21.6 People parts, heads, skins; manifold meshes
 
 Layouts in `extractors/src/DataExtractor_People.cpp` (`--types data`). Evidence is
-the Mac build (`decompile/ghidra/decompiled.c`). The Mac binary is 64-bit but keeps
+the Mac build (`decompile/mac/ghidra/decompiled.c`). The Mac binary is 64-bit but keeps
 the 32-bit on-disk structs: every pointer slot is a 32-bit handle turned into a
 pointer by `FUN_1001f2550`, so the offsets its consumers read are the on-disk
 offsets. Loaders: `prt` `FUN_100635c78`/`FUN_100635e5a`, `phd`

@@ -1,6 +1,6 @@
 // Layouts of the people group, see Layout.hpp and docs/RCT3_OVL_FORMAT.md
 // (§20 people, ManifoldMesh). Evidence: consumers in the Mac build
-// (decompile/ghidra/decompiled.c), addresses quoted per field. The Mac build
+// (decompile/mac/ghidra/decompiled.c), addresses quoted per field. The Mac build
 // keeps the 32-bit on-disk structs and turns each 32-bit slot into a pointer
 // with FUN_1001f2550, so the offsets read there are the on-disk offsets.
 #include "ovl/extract/Layout.hpp"
