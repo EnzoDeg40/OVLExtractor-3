@@ -3,7 +3,8 @@
     "Ce que ni docs/*.md ni le code des extracteurs ne disent tout seuls au générateur du site.",
     "status : extracted | partial | decoded | unknown.",
     "section : début d'un titre de docs/RCT3_OVL_FORMAT.md ou docs/EXTRACTORS.md, pour le lien « source ».",
-    "Après toute modification : python3 site/build.py \"$ASSETS\" (ou --cached pour ne pas rescanner)."
+    "Après toute modification : python3 site/build.py \"$ASSETS\" (ou --cached pour ne pas rescanner).",
+    "Colonne « Complet » : python3 site/complete.py \"$OUT\" --index idx.json après une extraction complète (voir son en-tête), puis build.py --cached."
   ],
   "tags": {
     "svd": {

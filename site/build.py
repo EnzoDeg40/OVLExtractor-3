@@ -25,6 +25,9 @@ Usage, from the repository root:
     python3 site/build.py "$ASSETS"          # scan the install (about 30 s)
     python3 site/build.py --cached           # reuse site/inventory.json
 
+The "complete" column comes from site/complete.py (run it after a full
+extraction, then rebuild): it opens every .glb and looks for what is missing.
+
 The output is site/data.js; index.html needs nothing else and no server.
 """
 
@@ -43,6 +46,7 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(ROOT, 'site')
 CACHE = os.path.join(HERE, 'inventory.json')
+COMPLETE = os.path.join(HERE, 'complete.json')  # written by site/complete.py
 DOCS = ['docs/RCT3_OVL_FORMAT.md', 'docs/EXTRACTORS.md', 'README.md']
 EXTRACTORS = os.path.join(ROOT, 'extractors', 'src')
 BINARY = os.path.join(ROOT, 'build', 'cli', 'ovlextract')
@@ -228,6 +232,10 @@ def build(inventory: dict) -> dict:
         notes = json.load(fh)
     docs = Docs(DOCS)
     code = code_hits(EXTRACTORS)
+    complete = {}
+    if os.path.exists(COMPLETE):
+        with open(COMPLETE, encoding='utf-8') as fh:
+            complete = json.load(fh)['tags']
 
     counts: Counter = Counter()
     files: Counter = Counter()
@@ -245,6 +253,8 @@ def build(inventory: dict) -> dict:
         info['n'] = counts[tag]
         info['files'] = files[tag]
         info['name'] = names[tag].most_common(1)[0][0] if names[tag] else None
+        if tag in complete:
+            info['c'] = complete[tag]
         tags[tag] = info
 
     pairs = []

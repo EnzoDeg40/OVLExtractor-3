@@ -1,0 +1,90 @@
+{
+ "output": "/tmp/claude-501/-Users-enzo-dev-rct3/d20efc87-6fe3-4902-8ee9-42ef351571ce/scratchpad/cmp/all",
+ "tags": {
+  "svd": {
+   "n": 6352,
+   "ok": 6142,
+   "issues": [
+    {
+     "k": "engine",
+     "label": "texture du moteur (dans aucun OVL, pas un manque)",
+     "n": 145,
+     "ex": [
+      "Path/Enzo/Enzo_Slope/Enzo_Slope.glb (chrome:ftx)",
+      "Path/Enzo/Enzo_Turn_L_B/Enzo_Turn_L_B.glb (chrome:ftx)",
+      "Path/Enzo/Enzo_Straight_B/Enzo_Straight_B.glb (chrome:ftx)",
+      "Path/Enzo/Enzo_Turn_T_B/Enzo_Turn_T_B.glb (chrome:ftx)",
+      "Path/Enzo/Enzo_Slope_Straight_left/Enzo_Slope_Straight_left.glb (chrome:ftx)",
+      "Path/Enzo/Enzo_Slope_Straight_Right/Enzo_Slope_Straight_Right.glb (chrome:ftx)",
+      "Path/Enzo/Enzo_Turn_T_C/Enzo_Turn_T_C.glb (chrome:ftx)",
+      "Path/Enzo/Enzo_Slope_Straight/Enzo_Slope_Straight.glb (chrome:ftx)",
+      "Path/Enzo/Enzo_Turn_U/Enzo_Turn_U.glb (chrome:ftx)",
+      "Path/Enzo/Enzo_Turn_L_A/Enzo_Turn_L_A.glb (chrome:ftx)",
+      "Path/Enzo/Enzo_Straight_A/Enzo_Straight_A.glb (chrome:ftx)",
+      "Path/Enzo/Enzo_Turn_T_A/Enzo_Turn_T_A.glb (chrome:ftx)"
+     ],
+     "soft": true
+    },
+    {
+     "k": "missing",
+     "label": "aucun .glb écrit",
+     "n": 127,
+     "ex": [
+      "Cars/CoasterCars/Bobsleigh/Bobsleigh/bobsleighcar",
+      "Cars/CoasterCars/Dingy/Dingy/dingycar",
+      "Cars/CoasterCars/FlyingTurnsBobsleigh/FlyingTurnsBobsleigh/carpivot",
+      "Cars/CoasterCars/HyperTwister/HyperTwister/axel",
+      "Cars/CoasterCars/InvertedShuttle/InvertedShuttle/axel",
+      "Cars/CoasterCars/Marlin/Marlin/carpivot",
+      "Cars/CoasterCars/PenguinBobSleigh/PenguinBobSleigh/bogey",
+      "Cars/CoasterCars/Pipeline/Pipeline/pipelinelink",
+      "Cars/TrackedRideCars/BodySlide/BodySlide/bodyslidebogy",
+      "Cars/TrackedRideCars/Chair/Chair/chairliftcarbogey",
+      "Cars/TrackedRideCars/MasterBlaster/MasterBlaster/masterblasterbogy",
+      "Cars/TrackedRideCars/MatSlide/MatSlide/matslidebogy"
+     ],
+     "soft": false
+    },
+    {
+     "k": "anim",
+     "label": "animations ban absentes",
+     "n": 82,
+     "ex": [
+      "Cars/TrackedRideCars/MiniatureRailwayCarriageUnCovered/MiniatureRailwayCarriageUnCovered/MiniatureRailwayCarriageUncoveredCarriage.glb",
+      "Cars/TrackedRideCars/MiniatureRailwayCarriageUnCovered/MiniatureRailwayCarriageUnCovered/MiniatureRailwayCarriageUncoveredTender.glb",
+      "Cars/TrackedRideCars/MiniatureRailwayCarriageUnCovered/MiniatureRailwayCarriageUnCovered/link.glb",
+      "Cars/TrackedRideCars/AmericanSteamTrain/AmericanSteamTrain/AmericanSteamTrainCarriage.glb",
+      "Cars/TrackedRideCars/AmericanSteamTrain/AmericanSteamTrain/AmericanSteamTrainTender.glb",
+      "Cars/TrackedRideCars/AmericanSteamTrain/AmericanSteamTrain/link.glb",
+      "Cars/TrackedRideCars/SkiLift/SkiLift/SkiLiftCarBogey.glb",
+      "Cars/TrackedRideCars/StreamlineSpaceMonorail/StreamlineSpaceMonorail/StreamlineSpaceMonorailLink.glb",
+      "Cars/TrackedRideCars/MiniatureRailwayCarriageCovered/MiniatureRailwayCarriageCovered/MiniatureRailwayCarriageCoveredCarriage.glb",
+      "Cars/TrackedRideCars/MiniatureRailwayCarriageCovered/MiniatureRailwayCarriageCovered/MiniatureRailwayCarriageCoveredTender.glb",
+      "Cars/TrackedRideCars/MiniatureRailwayCarriageCovered/MiniatureRailwayCarriageCovered/link.glb",
+      "Cars/TrackedRideCars/StreamlinedMono/StreamlinedMono/MonoLink.glb"
+     ],
+     "soft": false
+    },
+    {
+     "k": "texture",
+     "label": "texture introuvable",
+     "n": 1,
+     "ex": [
+      "Cars/TrackedRideCars/LargeRiverRaft/LargeRiverRaft/LargeRiverRaft.glb (shiny:ftx)"
+     ],
+     "soft": false
+    }
+   ]
+  },
+  "mms": {
+   "n": 798,
+   "ok": 798,
+   "issues": []
+  },
+  "ssk": {
+   "n": 1014,
+   "ok": 1014,
+   "issues": []
+  }
+ }
+}

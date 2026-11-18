@@ -265,3 +265,17 @@ thead th button[aria-sort="ascending"]::after { content: " ↑"; }
 .tree tr.row[aria-expanded="true"] td { border-bottom-color: transparent; }
 .tree tr.more td { padding-top: 6px; padding-bottom: 10px; }
 .tree .detail > td { padding: 4px 0 24px 20px; }
+
+/* "Complet" column: what site/complete.py found in the .glb files */
+td.complete { min-width: 190px; }
+td.complete b { display: block; font-variant-numeric: tabular-nums; }
+td.complete b.ok { color: var(--c-decoded); }
+td.complete b.short { color: var(--c-unknown); }
+td.complete small { display: block; }
+td.complete .muted { color: var(--muted); }
+td.complete details.lack { margin-top: 4px; font-size: 12px; }
+td.complete details.lack summary { cursor: pointer; }
+td.complete details.lack ul { margin: 4px 0 0; padding-left: 16px; max-width: 420px; }
+td.complete details.lack li { word-break: break-all; }
+.complete-note { margin: 10px 0 4px; max-width: 72ch; }
+td.complete details.lack.soft summary { color: var(--muted); }

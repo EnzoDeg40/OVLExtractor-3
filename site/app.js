@@ -139,6 +139,13 @@
     stack.setAttribute('aria-label', CATS.slice(0, 4).map((c, i) => `${c.label} ${pct(t[i], total)}`).join(', '));
     stack.replaceChildren(...CATS.slice(0, 4).filter((c, i) => t[i]).map((c) =>
       h('i', { class: `h-${c.hue} ${c.shape}`, style: `flex:${t[CATS.indexOf(c)]} 0 0`, title: `${c.label} : ${pct(t[CATS.indexOf(c)], total)}` })));
+    // Complete: the share of checked .glb files that miss nothing (site/complete.py).
+    const checked = Object.entries(SITE.tags).filter(([, v]) => v.c);
+    const cn = checked.reduce((a, [, v]) => a + v.c.n, 0);
+    const cok = checked.reduce((a, [, v]) => a + v.c.ok, 0);
+    $('#complete-note').textContent = cn
+      ? `Complet : ${pct(cok, cn)} des ${int(cn)} .glb contrôlés (${checked.map(([k]) => k).join(', ')}) ne manquent de rien — textures, animations, images. « Extrait » dit seulement qu'un extracteur écrit la ressource ; les autres types ne sont pas encore contrôlés.`
+      : 'Complet : aucun contrôle des sorties (lancer site/complete.py après une extraction complète).';
     const noneCount = pairCat.filter((c) => c === 4).length;
     $('#legend tbody').replaceChildren(...CATS.map((c, i) =>
       h('tr', {},
@@ -307,9 +314,25 @@
   }
 
   // --- resource types ------------------------------------------------------
+  // What site/complete.py found by opening every .glb: complete share, then each lack with examples.
+  function completeCell(c) {
+    if (!c) return h('small', { class: 'muted', text: 'non contrôlé' });
+    const share = c.n ? c.ok / c.n : 0;
+    const box = h('div', {},
+      h('b', { class: share === 1 ? 'ok' : 'short', text: pct(c.ok, c.n) }),
+      h('small', { text: `${int(c.ok)} / ${int(c.n)} .glb` }));
+    for (const i of c.issues) {
+      box.append(h('details', { class: i.soft ? 'lack soft' : 'lack', onclick: (e) => e.stopPropagation() },
+        h('summary', { text: `${int(i.n)} · ${i.label}` }),
+        h('ul', {}, i.ex.map((x) => h('li', { class: 'mono', text: x })))));
+    }
+    return box;
+  }
+
   function renderTags() {
     const rows = Object.entries(SITE.tags).map(([tag, v]) => ({ tag, ...v }));
-    const key = { tag: (r) => r.tag, state: (r) => CATS.findIndex((c) => c.key === r.st), n: (r) => r.n, files: (r) => r.files }[tagSort.key];
+    const key = { tag: (r) => r.tag, state: (r) => CATS.findIndex((c) => c.key === r.st), n: (r) => r.n, files: (r) => r.files,
+      complete: (r) => (r.c && r.c.n ? r.c.ok / r.c.n : 2) }[tagSort.key];
     rows.sort((a, b) => {
       const x = key(a); const y = key(b);
       return (x < y ? -1 : x > y ? 1 : 0) * tagSort.dir || b.n - a.n;
@@ -323,6 +346,7 @@
           r.meaning ? h('small', { text: r.meaning }) : null,
           r.registry ? h('small', { class: 'registry', text: `Registre : ${r.registry}` }) : null),
         h('td', {}, chip(r.st)),
+        h('td', { class: 'complete' }, completeCell(r.c)),
         h('td', { class: 'num', text: int(r.n) }),
         h('td', { class: 'num', text: int(r.files) }),
         h('td', { class: 'src' }, (r.ev || []).map(sourceLink)))));
