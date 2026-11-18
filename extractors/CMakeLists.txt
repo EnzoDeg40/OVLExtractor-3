@@ -21,6 +21,7 @@ add_library(ovlextractors STATIC
     src/TextureIndex.cpp
     src/TrackExtractor.cpp
     src/TrackReader.cpp
+    src/TxsStyle.cpp
 )
 
 target_include_directories(ovlextractors

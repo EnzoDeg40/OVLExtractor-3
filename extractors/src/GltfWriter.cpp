@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <set>
 #include <iomanip>
 #include <limits>
 #include <sstream>
@@ -277,6 +278,7 @@ bool write_glb(const std::filesystem::path& path, const Scene& sc, std::string& 
         textures.push_back("{\"sampler\":0,\"source\":" + std::to_string(i) + "}");
     }
 
+    std::set<std::string> ext_used;
     for (const auto& m : sc.materials) {
         std::string pbr = "{\"baseColorFactor\":" + jarr(m.base_color.begin(), m.base_color.end()) +
                           ",\"metallicFactor\":" + jnum(m.metallic) +
@@ -289,6 +291,27 @@ bool write_glb(const std::filesystem::path& path, const Scene& sc, std::string& 
         else if (m.alpha_mode == AlphaMode::Blend)
             j += ",\"alphaMode\":\"BLEND\"";
         if (m.double_sided) j += ",\"doubleSided\":true";
+        if (m.emissive[0] > 0 || m.emissive[1] > 0 || m.emissive[2] > 0)
+            j += ",\"emissiveFactor\":" + jarr(m.emissive.begin(), m.emissive.end());
+        if (m.emissive_image >= 0)
+            j += ",\"emissiveTexture\":{\"index\":" + std::to_string(m.emissive_image) + "}";
+        std::vector<std::string> ext;
+        auto use = [&](const char* name, const std::string& body) {
+            ext.push_back("\"" + std::string(name) + "\":" + body);
+            ext_used.insert(name);
+        };
+        if (m.unlit) use("KHR_materials_unlit", "{}");
+        if (m.specular_factor >= 0) {
+            std::string b = "{\"specularFactor\":" + jnum(m.specular_factor) +
+                            ",\"specularColorFactor\":" + jarr(m.specular_color.begin(), m.specular_color.end());
+            if (m.specular_image >= 0)
+                b += ",\"specularTexture\":{\"index\":" + std::to_string(m.specular_image) + "}";
+            use("KHR_materials_specular", b + "}");
+        }
+        if (m.ior >= 0) use("KHR_materials_ior", "{\"ior\":" + jnum(m.ior) + "}");
+        if (m.transmission > 0)
+            use("KHR_materials_transmission", "{\"transmissionFactor\":" + jnum(m.transmission) + "}");
+        if (!ext.empty()) j += ",\"extensions\":{" + join(ext) + "}";
         if (!m.extras_json.empty()) j += ",\"extras\":" + m.extras_json;
         materials.push_back(j + "}");
     }
@@ -394,6 +417,11 @@ bool write_glb(const std::filesystem::path& path, const Scene& sc, std::string& 
     for (int r : roots) root_ids.push_back(std::to_string(r));
 
     std::string json = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"OVLExtractor-3\"}";
+    if (!ext_used.empty()) {
+        std::vector<std::string> names;
+        for (const auto& e : ext_used) names.push_back(jstr(e));
+        json += ",\"extensionsUsed\":[" + join(names) + "]";
+    }
     json += ",\"scene\":0,\"scenes\":[{\"name\":" + jstr(sc.name) + ",\"nodes\":[" + join(root_ids) + "]";
     if (!sc.extras_json.empty()) json += ",\"extras\":" + sc.extras_json;
     json += "}]";

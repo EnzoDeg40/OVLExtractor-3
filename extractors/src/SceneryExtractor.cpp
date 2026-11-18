@@ -5,6 +5,7 @@
 #include "ovl/extract/ShapeReader.hpp"
 #include "ovl/extract/TextureExtractor.hpp"
 #include "ovl/extract/TextureIndex.hpp"
+#include "ovl/extract/TxsStyle.hpp"
 
 #include <algorithm>
 #include <array>
@@ -295,17 +296,6 @@ std::vector<ShopInfo> read_shops(const OvlParser& parser, AssetSource& assets) {
 
 // ------------------------------------------------------------ scene builder
 
-enum class TxsClass { Opaque, Cutout, Blend };
-
-// Same collapse of the txs style table (docs §12) as the OBJ path.
-TxsClass classify_txs(const std::string& txs_symbol) {
-    std::string n = lower(strip_tag(txs_symbol));
-    if (n == "siglass") return TxsClass::Blend;
-    if (n.rfind("sialpha", 0) == 0 || n == "billboardstandard" || n == "guiicon")
-        return TxsClass::Cutout;
-    return TxsClass::Opaque;
-}
-
 class SceneBuilder {
 public:
     SceneBuilder(std::string name, AssetSource& tex) : tex_(tex) { sc_.name = std::move(name); }
@@ -324,7 +314,7 @@ public:
         for (const auto& part : shape.parts) {
             if (part.texture_flags & kNonVisualFlags) continue;   // shadow / collision mesh
             gltf::Primitive p;
-            p.material = material(part.ftx_symbol, part.txs_symbol);
+            p.material = material(part.ftx_symbol, part.txs_symbol, part.double_sided);
             std::size_t n = part.verts.size();
             p.positions.reserve(n * 3);
             for (const auto& v : part.verts) {
@@ -478,23 +468,40 @@ private:
         else unbound_.push_back(anim.symbol);
     }
 
-    int image(const std::string& ftx, bool with_alpha) {
-        std::string key = lower(ftx) + (with_alpha ? "#rgba" : "");
+    // What image of a texture a material slot needs (TxsStyle.hpp).
+    enum class ImageUse { Rgb, Rgba, AlphaOnly, Emissive };
+
+    int image(const std::string& ftx, ImageUse use) {
+        static const char* kSuffix[] = {"", "_rgba", "_alpha", "_emissive"};
+        const char* suffix = kSuffix[static_cast<int>(use)];
+        std::string key = lower(ftx) + "#" + suffix;
         auto it = images_.find(key);
         if (it != images_.end()) return it->second;
         const DecodedTex& t = tex_.texture(ftx);
         int id = -1;
         if (t.ok) {
             gltf::Image im;
-            im.name = strip_tag(ftx) + (with_alpha ? "_rgba" : "");
+            im.name = strip_tag(ftx) + suffix;
             im.width = t.w;
             im.height = t.h;
             im.rgba.resize(t.bgra.size());
             for (std::size_t i = 0; i + 3 < t.bgra.size(); i += 4) {
-                im.rgba[i] = t.bgra[i + 2];
-                im.rgba[i + 1] = t.bgra[i + 1];
-                im.rgba[i + 2] = t.bgra[i];
-                im.rgba[i + 3] = with_alpha ? t.bgra[i + 3] : 255;
+                std::uint8_t r = t.bgra[i + 2], g = t.bgra[i + 1], b = t.bgra[i], a = t.bgra[i + 3];
+                switch (use) {
+                case ImageUse::Rgb:       a = 255; break;
+                case ImageUse::Rgba:      break;
+                case ImageUse::AlphaOnly: r = g = b = 255; break;   // colour comes from the env map
+                case ImageUse::Emissive:                             // ModulateAlphaAddColour: rgb × a
+                    r = static_cast<std::uint8_t>(r * a / 255);
+                    g = static_cast<std::uint8_t>(g * a / 255);
+                    b = static_cast<std::uint8_t>(b * a / 255);
+                    a = 255;
+                    break;
+                }
+                im.rgba[i] = r;
+                im.rgba[i + 1] = g;
+                im.rgba[i + 2] = b;
+                im.rgba[i + 3] = a;
             }
             sc_.images.push_back(std::move(im));
             id = static_cast<int>(sc_.images.size()) - 1;
@@ -505,35 +512,40 @@ private:
         return id;
     }
 
-    int material(const std::string& ftx, const std::string& txs) {
-        std::string key = lower(ftx) + "|" + lower(txs);
+    int material(const std::string& ftx, const std::string& txs, bool double_sided = false) {
+        std::string key = lower(ftx) + "|" + lower(txs) + (double_sided ? "|ds" : "");
         auto it = materials_.find(key);
         if (it != materials_.end()) return it->second;
         gltf::Material m;
         std::string txs_name = strip_tag(txs);
         m.name = strip_tag(ftx) + (txs_name.empty() ? "" : "__" + txs_name);
-        TxsClass cls = txs.empty() ? TxsClass::Opaque : classify_txs(txs);
-        const DecodedTex* t = ftx.empty() ? nullptr : &tex_.texture(ftx);
-        bool alpha = cls != TxsClass::Opaque;
-        if (alpha && t && t->ok && !t->has_alpha) alpha = false;   // nothing to cut out
-        if (!ftx.empty()) m.image = image(ftx, alpha);
-        m.alpha_mode = cls == TxsClass::Blend ? gltf::AlphaMode::Blend
-                     : (cls == TxsClass::Cutout && alpha) ? gltf::AlphaMode::Mask
-                                                         : gltf::AlphaMode::Opaque;
-        m.double_sided = cls != TxsClass::Opaque;
-        std::string n = lower(txs_name);
-        if (n.find("specular") != std::string::npos) m.roughness = 0.5f;
-        if (n.find("chrome") != std::string::npos || n.find("reflection") != std::string::npos) {
-            m.metallic = 0.8f;
-            m.roughness = 0.3f;
-            if (m.image < 0) m.base_color = {0.85f, 0.85f, 0.88f, 1.f};
-        } else if (m.image < 0 && !ftx.empty()) {
-            m.base_color = {0.6f, 0.6f, 0.6f, 1.f};
+        // The style, as rct3.dgf defines it (docs §12). No txs = SIOpaque.
+        const TxsStyle* style = txs.empty() ? find_txs_style("SIOpaque") : find_txs_style(txs);
+        TxsTextureUse use = txs_texture_use(style);
+        // The image the game binds instead of the one the mesh names.
+        std::string source = engine_texture(ftx);
+        const bool unused = !ftx.empty() && !use.base;   // Chrome / Water / FillZ ignore it
+        const DecodedTex* t = ftx.empty() || unused ? nullptr : &tex_.texture(source);
+        const bool tex_alpha = t && t->ok && t->has_alpha;
+        apply_txs_style(style, tex_alpha, m);
+        m.double_sided = m.double_sided || double_sided;
+        if (t) {
+            const bool alpha_used = m.alpha_mode != gltf::AlphaMode::Opaque || use.alpha_mask;
+            m.image = image(source, use.alpha_only ? ImageUse::AlphaOnly
+                                  : alpha_used && tex_alpha ? ImageUse::Rgba : ImageUse::Rgb);
+            if (m.image >= 0 && use.alpha_mask && tex_alpha) m.specular_image = m.image;
+            if (m.image >= 0 && use.emissive) m.emissive_image = image(source, ImageUse::Emissive);
+            if (m.image < 0 && m.metallic == 0.0f) m.base_color = {0.6f, 0.6f, 0.6f, 1.f};
         }
         std::ostringstream ex;
         ex << "{\"ftx\":" << jstr(ftx) << ",\"txs\":" << jstr(txs);
+        if (source != ftx) ex << ",\"texture_from\":" << jstr(source);
+        if (unused) ex << ",\"texture_unused\":true";   // the style never samples the ftx
         if (t && t->ok && t->recolorable) ex << ",\"recolorable\":" << t->recolorable;
         if (t && !t->ok) ex << ",\"unresolved\":true";
+        if (!txs.empty() && !style) ex << ",\"style_unknown\":true";
+        std::string se = txs_style_extras(style);
+        if (!se.empty()) ex << ",\"style\":" << se;
         ex << "}";
         m.extras_json = ex.str();
         sc_.materials.push_back(m);
@@ -546,6 +558,18 @@ private:
                                  "\",\"texture_source\":" +
                                  jstr(t && t->ok ? t->source : std::string()) + "}");
         return id;
+    }
+
+    // Textures the engine binds by code in place of the one the mesh names.
+    // SkySphere's "skycol" is in no OVL: the sky (decompiled FUN_1005224d6)
+    // loads SkySphere:shs with SkyColour:tex of the same pair, the
+    // time-of-day gradient, and draws one with the other.
+    static std::string engine_texture(const std::string& ftx) {
+        static const std::map<std::string, std::string> kBound = {
+            {"skycol:ftx", "SkyColour:tex"},
+        };
+        auto it = kBound.find(lower(ftx));
+        return it == kBound.end() ? ftx : it->second;
     }
 
     gltf::Scene                 sc_;

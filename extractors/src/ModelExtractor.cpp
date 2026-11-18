@@ -6,6 +6,7 @@
 #include "ovl/extract/ShapeReader.hpp"
 #include "ovl/extract/TextureExtractor.hpp"
 #include "ovl/extract/TextureIndex.hpp"
+#include "ovl/extract/TxsStyle.hpp"
 
 #include <cctype>
 #include <cstdint>
@@ -131,26 +132,26 @@ std::string to_lower(std::string s) {
     return s;
 }
 
-// Render class for a `txs` shader symbol. rct3dump's 40-style table (docs §12)
-// gives each style a D3D AlphaTestEnable + blend state; for OBJ/MTL purposes we
-// collapse that to three cases. AlphaTestEnable=true ⇔ the texture is a cutout
-// (its alpha channel masks the pixel) — that's every `SiAlpha*` style plus the
-// two named ones. `SIGlass` is the only semi-transparent blend. Everything else
-// (`SIOpaque*`, the opaque `*Chrome` variants, `SIFillZ`) is opaque.
-enum class TxsClass { Opaque, Cutout, Blend };
+// Render class for a `txs` shader symbol, from the style as rct3.dgf defines
+// it (TxsStyle.hpp, docs §12), collapsed to what an .mtl can say: Cutout =
+// alpha-tested opaque (SIAlphaMask*: the texture alpha masks the pixel), Blend
+// = blended (SIAlpha*, SIGlass, SIWater), Hidden = writes no colour (SIFillZ),
+// Opaque = the texture alpha is ignored (SIOpaque*, Chrome).
+enum class TxsClass { Opaque, Cutout, Blend, Hidden };
 
 TxsClass classify_txs(const std::string& txs_symbol) {
-    std::string n = to_lower(strip_tag(txs_symbol));
-    if (n == "siglass") return TxsClass::Blend;
-    if (n.rfind("sialpha", 0) == 0 || n == "billboardstandard" || n == "guiicon")
-        return TxsClass::Cutout;
-    return TxsClass::Opaque;
+    const TxsStyle* s = find_txs_style(txs_symbol);
+    if (!s) return TxsClass::Opaque;
+    if (s->depth_only) return TxsClass::Hidden;
+    if (s->blend == TxsBlend::Alpha || s->blend == TxsBlend::Premultiplied) return TxsClass::Blend;
+    return s->alpha_test ? TxsClass::Cutout : TxsClass::Opaque;
 }
 
 const char* txs_class_name(TxsClass c) {
     return c == TxsClass::Opaque ? "opaque"
          : c == TxsClass::Cutout ? "cutout"
-                                 : "blend";
+         : c == TxsClass::Blend  ? "blend"
+                                 : "hidden";
 }
 
 // Per-extract() shared state: caches OvlParser instances for cross-OVL texture
@@ -439,20 +440,29 @@ bool process_mesh(const OvlParser& parser,
         if (!slot.txs_name.empty())
             mtl << "  txs: " << slot.txs_name << " (" << txs_class_name(cls) << ")";
         mtl << "\n";
-        if (!slot.resolved && !slot.ftx_symbol.empty())
+        const TxsStyle* style = slot.txs_name.empty() ? nullptr : find_txs_style(slot.txs_name);
+        const bool unused = style && !style->uses_texture && !slot.ftx_symbol.empty();
+        if (unused)   // SIOpaqueChrome / SIWater / SIFillZ: a placeholder name
+            mtl << "# unused: " << slot.ftx_symbol << " (the txs style never samples it"
+                << (*style->env_map ? std::string(", it draws ") + style->env_map : std::string()) << ")\n";
+        else if (!slot.resolved && !slot.ftx_symbol.empty())
             mtl << "# unresolved: " << slot.ftx_symbol
                 << " (not in texture index)\n";
+        // Ks / Ns: the style's Specular colour and Blinn-Phong exponent.
+        float ks = style ? style->specular : 0.0f;
         mtl << "Ka 0.0 0.0 0.0\n"
             << "Kd 1.0 1.0 1.0\n"
-            << "Ks 0.0 0.0 0.0\n";
+            << "Ks " << ks << " " << ks << " " << ks << "\n";
+        if (ks > 0) mtl << "Ns " << style->specular_power << "\n";
         // Opaque → fully solid. Cutout → solid base, per-texel alpha from the
-        // texture (map_d). Blend (SIGlass) → semi-transparent.
-        mtl << "d " << (cls == TxsClass::Blend ? "0.6" : "1.0") << "\n";
+        // texture (map_d). Blend → the texture alpha too (map_d). Hidden
+        // (SIFillZ, depth only) → invisible.
+        mtl << "d " << (cls == TxsClass::Hidden ? "0.0" : "1.0") << "\n";
         mtl << "illum 2\n";
-        if (slot.resolved) {
+        if (slot.resolved && !unused) {
             // <tex>.tga is opaque; <tex>_rgba.tga carries the FTX alpha plane
             // (docs §3.5) and is what alpha-tested / blended materials sample.
-            if (cls != TxsClass::Opaque) {
+            if (cls == TxsClass::Cutout || cls == TxsClass::Blend) {
                 std::string rgba = slot.tga_name.substr(0, slot.tga_name.size() - 4) + "_rgba.tga";
                 mtl << "map_Kd " << rgba << "\n"
                     << "map_d " << rgba << "\n";

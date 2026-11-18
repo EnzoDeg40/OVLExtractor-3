@@ -30,6 +30,15 @@ struct Material {
     bool                   double_sided = false;
     float                  metallic = 0.0f;
     float                  roughness = 0.9f;
+    // Extensions, each written (and listed in extensionsUsed) only when set.
+    bool                   unlit = false;            // KHR_materials_unlit
+    float                  specular_factor = -1.0f;  // KHR_materials_specular, < 0 = omitted
+    std::array<float, 3>   specular_color{1, 1, 1};
+    int                    specular_image = -1;      // its specularTexture (alpha channel)
+    float                  ior = -1.0f;              // KHR_materials_ior, < 0 = omitted
+    float                  transmission = 0.0f;      // KHR_materials_transmission
+    std::array<float, 3>   emissive{0, 0, 0};        // emissiveFactor
+    int                    emissive_image = -1;      // emissiveTexture
     std::string            extras_json;      // optional raw JSON object for "extras"
 };
 

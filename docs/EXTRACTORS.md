@@ -344,8 +344,10 @@ OVL pair:
    pairs, and for `bsh` the bone table: names, parent indices, local and
    model-space bind matrices — format docs §8.6).
 3. Pick the most detailed LOD (most triangles) and build a glTF scene:
-   Z-mirrored geometry, one material per `(ftx, txs)` with `alphaMode`
-   from the txs class, textures decoded from wherever they live (same OVL
+   Z-mirrored geometry, one material per `(ftx, txs)` translated from the
+   style's definition in the game's `rct3.dgf` (`TxsStyle.hpp`, format docs
+   §12.2: alpha mode and cutoff, specular / reflection / chrome / glass /
+   water / emissive / unlit through `KHR_materials_*`), textures decoded from wherever they live (same OVL
    pair first, then the global index — needs `--texture-index` +
    `--assets-root`; a name given as `X:ftx` that only exists as `X:tex`,
    as the sky's, is read as that `tex`) and embedded as PNG, a skin + one glTF animation per

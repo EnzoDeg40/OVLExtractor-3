@@ -65,7 +65,7 @@ complete RCT3 installation (Main + all expansions) — zero parse errors.
 | `tex`  | Texture (page of the bitmap table) | Fully decoded (§4): DXT1 / DXT3 / DXT5 / A8R8G8B8, every symbol mapped to its page |
 | `btbl` | BmpTbl — FlicHeader table + pixel payloads (extra data) | Fully decoded (§4.1); no symbol of its own |
 | `flic` | Flic — page index into the `btbl`, or inline per-mip pixels (v2) | Fully decoded (§4.1); no symbol of its own |
-| `txs`  | Texture shader / blend style     | 40 styles known (§12); applied to `.mtl` — opaque/cutout/blend → `d`/`map_d` (§8.5) |
+| `txs`  | Texture shader / blend style     | Defined by the game's `rct3.dgf` (§12); 56 styles mapped to glTF (alpha, specular, reflection, chrome, glass, water, emissive, unlit) and `.mtl` |
 | `fts`  | TextureSet?                      | Treated as ftx (untested)               |
 | `ftt`  | TextureType?                     | Treated as ftx (untested)               |
 | `gsi`  | Graphic Sprite Info (atlas rect) | Fully decoded (§5); every sprite of the game crops |
@@ -218,7 +218,8 @@ where a brown carcass (R=139, G=69, B=19) rendered as bright blue
 
 The alpha plane is data, but it only **means** something where the sampling
 sub-mesh's `txs` style enables alpha testing/blending (§12): `SIAlphaMask*`,
-`SiAlpha*`, `BillboardStandard`, `GUIIcon` (cutout) and `SIGlass` (blend).
+`*Text`, `BillboardStandard`, `GUIIcon` (cutout), `SIAlpha*`, `SIGlass` (blend);
+`*Gloss*` and `SIEmissiveMask*` read it as a specular / emission mask.
 Opaque styles ignore it — and on the regions only opaque sub-meshes sample,
 the plane is frequently **0** (e.g. `HersheyStall`: 63 736 of 65 536 texels
 at alpha 0). One ftx is routinely shared by opaque and cutout sub-meshes, so
@@ -955,58 +956,162 @@ in [EXTRACTORS.md](EXTRACTORS.md).
 | Item | Impact when solved |
 |---|---|
 | `RCT1_icons:tex` | Referenced by 20 `gsi` of `Main`, defined by no OVL of the install (an unshipped RCT1 icon sheet). |
-| `txs` specular/reflection | Alpha is solved (ftx alpha plane §3.5 + txs class). Still approximate: `*Specular*` → glTF roughness 0.5, `*Chrome*` / `*Reflection*` → metallic 0.8. The environment maps they sample (`chrome:ftx`, `two:ftx`) are not in any OVL — presumably built into the engine — so chrome parts export untextured. |
 | Recolor (glTF) | Recolorable ftx export with their blue/magenta/yellow mask ramps (§3.8). The items' default colours are decoded (`sid` `default_colour_1..3`, §21.5, in `.data.json`); applying them by default in `--types scenery` needs the `sid` → `svd` link across pairs (the sid lives in the Style pair). |
 | `UseAdTexture:ftx` | Placeholder the generic stall signs bind; the game substitutes the chosen advert at runtime. Exported untextured. |
 | OVL header v6 | Not in this install: the 14 952 files of the Mac Complete Edition (Soaked! and Wild! included) are v1, v4 or v5 (header words checked on every file). `OvlParser` still only warns on v6; nothing to extract here. |
 | Dice vertical stretch | Minor cosmetic question, not investigated. |
 
 
-## 12. `txs` shader styles (from rct3dump)
+## 12. `txs` texture styles (from the game's `rct3.dgf`)
 
-A `txs` symbol (e.g. `SIOpaque:txs`, `SIAlphaMaskLow:txs`) names a render style,
-not data — rct3dump resolves it against a hard-coded table of 40 styles
-(`rct3tex.cpp:110-354`) and applies it with D3D render states:
+A `txs` symbol (`SIOpaque:txs`, `SIAlphaMaskLow:txs`…) names a render style,
+not data: `Main.common.ovl` only *imports* the names, and no string of them is
+in the binary either. The game defines every style in **`Assets/rct3.dgf`**, a
+270 KB text file (14 490 lines) of `global` declarations, `TextureStage`,
+`Sampler`, `Shader`, `Downgrade` and `TextureStyle` blocks: D3D fixed-function
+states plus a few vertex / pixel programs (the Mac port runs them as GLSL /
+ARB). rct3dump's 40-row table (`rct3tex.cpp:110-354`) was a reconstruction;
+the file is the definition, and it differs from it on blending.
 
 ```
-SetRenderState(D3DRS_SRCBLEND,        style.SrcBlend)
-SetRenderState(D3DRS_DESTBLEND,       style.DestBlend)
-SetRenderState(D3DRS_ALPHATESTENABLE, style.AlphaTestEnable)
-SetRenderState(D3DRS_ALPHAFUNC,       D3DCMP_GREATER)
-SetRenderState(D3DRS_ALPHAREF,        style.AlphaRef)   // keep texel if alpha > ref
+global Bitmap ShinyEnvMap            // bound by code to EnvMapShiny:tex (Main)
+global Bitmap ChromeEnvMap           //                  EnvMapChrome:tex
+global Bitmap WaterEnvMap            //                  EnvMapWater:tex
+global Cubemap EnvCubemap            // Sky/EnvCubemap_<theme> PX..NZ:tex
+global int AlphaRefSI = 0xd0
+global int AlphaRefSILow = 0x64
+
+TextureStyle SIOpaqueSpecular50Reflection( CullMode _cull=CCW, bool _alpha = false,
+                                           bool _alphaFromParam = false, Colour _col=RGB(1,1,1) )
+:   flic StandardFlic
+{
+    Downgrade { SIOpaqueSpecular50Reflection_AP( StandardFlic[GameTime], _cull, _col, ShinyEnvMap ) } : _alphaFromParam
+    Downgrade { SIOpaqueSpecular50Reflection_AV( StandardFlic[GameTime], _cull, ShinyEnvMap ) } : _alpha
+    Downgrade { SIOpaqueSpecular50Reflection_O( StandardFlic[GameTime], _cull, ShinyEnvMap ) }
+}
+Shader SIOpaqueSpecular50Reflection_O( Bitmap _tx, CullMode _cull, Bitmap _envmap )
+{
+    Pass {
+        SrcBlend=One  DestBlend=Zero  AlphaBlendEnable=true  AlphaTestEnable=false
+        SpecularEnable=true  SpecularPower=20  Specular=RGB(0.55,0.55,0.55)
+        Diffuse=1:RGB(1,1,1)  Ambient=1:RGB(1,1,1)  Emissive=RGB(0,0,0)
+        CullMode=_cull
+        ModulateTile(_tx,0)          // colour = texture × lit diffuse
+        SIReflection(_envmap)        // colour += env map (camera-space reflection vector)
+        Lighting=true  ZEnable=true  ZFunc=LessEqual  ZWriteEnable=true
+    }
+    Layer=0
+}
 ```
 
-**The actionable rule** (for `.mtl` flags and for ftx alpha re-masking, §3.5):
+`_AP` / `_AV` are the variants for a colour or vertex alpha the engine fades
+(placement ghost, fading LODs); a placed scenery item draws `_O`. `_cull`
+comes from the sub-mesh's `sides` field (+0x14 of `StaticShape2`: 1 = double
+sided, 3 = single sided — rct3-importer's `StaticShapeMesh::sides`).
+`scripts/txs_table.py` reads the first pass of each style's plain variant and
+writes `extractors/src/TxsStyleTable.inc` (55 `SI*` styles +
+`BillboardStandard`); `TxsStyle.hpp` exposes it.
 
-- **`AlphaTestEnable == true`** → the texture is a **cutout**: texels with
-  `alpha ≤ AlphaRef` are discarded. A sub-mesh with such a `txs` *wants*
-  texture transparency. This is every `SiAlpha*` / `SiAlphaMask*` style, plus
-  `BillboardStandard` and `GUIIcon`.
-- **`AlphaTestEnable == false`** → **opaque**; ignore any texture alpha. This is
-  every `SIOpaque*` style, plus `SIFillZ`, `SIGlass`, and the opaque `*Chrome`
-  variants.
+### 12.1 What the styles do
 
-`AlphaBlendEnable` is `true` for all 40. `SrcBlend`/`DestBlend` is
-`SRCALPHA`/`INVSRCALPHA` (standard alpha blend) for all but four specials:
+The names compose; the parts mean:
 
-| Style              | SrcBlend | DestBlend     | AlphaTest | AlphaRef | Note |
-|--------------------|----------|---------------|-----------|----------|------|
-| `SIOpaque`         | SRCALPHA | INVSRCALPHA   | no        | 0x00     | the default opaque material |
-| `SiAlpha`          | SRCALPHA | INVSRCALPHA   | yes       | 0x08     | standard cutout |
-| `SiAlphaMask`      | SRCALPHA | INVSRCALPHA   | yes       | 0x08     | mask cutout |
-| `SiAlphaMaskLow`   | SRCALPHA | INVSRCALPHA   | yes       | 0x64     | higher threshold (100) |
-| `SiAlphaText`      | SRCALPHA | INVSRCALPHA   | yes       | 0x32     | text (threshold 50) |
-| `BillboardStandard`| SRCALPHA | INVSRCALPHA   | yes       | 0x80     | billboards (threshold 128) |
-| `SiAlphaMaskChrome`| ONE      | ZERO          | yes       | 0xD0     | opaque replace + high cutout |
-| `GUIIcon`          | ONE      | ZERO          | yes       | 0xD0     | GUI sprites |
-| `SIFillZ`          | ZERO     | ONE           | no        | 0x00     | depth-only (writes no colour) |
-| `SIGlass`          | ONE      | INVSRCALPHA   | no        | 0x08     | additive glass |
+| Part | First pass (rct3.dgf) |
+|---|---|
+| `SIOpaque…` | `One`/`Zero`, no alpha test: the texture alpha is not used for opacity |
+| `SIAlpha…` | `SrcAlpha`/`InvSrcAlpha` **blend**, plus alpha test `> 0x08` |
+| `SIAlphaMask…` | `One`/`Zero` + alpha test `> AlphaRefSI` (0xD0): a pure **cutout** (rct3dump had them blended) |
+| `…Low` | alpha test `> AlphaRefSILow` (0x64), texture sampled without mip filter (`ModulateTileBias`) |
+| `…Text` | alpha test `> 0x32`, unlit |
+| `…Unlit` | `Lighting=false`: texture colour as is |
+| `…Specular50` / `…Specular100` | `SpecularEnable=true`, `SpecularPower=20`, `Specular` 0.55 / 1.0 |
+| `…GlossSpecular50/100` | the same highlight, but added by a texture stage `ModulateAlphaAddColour(Current,Specular)`: **scaled by the texture alpha** (a gloss map) |
+| `…Reflection` | `SIReflection(ShinyEnvMap)`: `Colour=Add(Texture,Current)`, UV = camera-space reflection vector, `MipFilter=None` — a sharp reflection **added** on top |
+| `…GlossReflection` | `SIGlossReflection`: the added reflection × texture alpha |
+| `SIOpaqueChrome` | `SIChrome(ChromeEnvMap)` **instead of** the texture: colour = env map × lit diffuse (white), Specular 1.0 / 20. The mesh's ftx is never sampled |
+| `SIOpaqueChromeModulate` | env map × texture |
+| `SIAlphaChrome`, `SIAlphaMaskChrome` | colour = env map (`SIChromePassAlpha`: `Select(Texture)` of the env), alpha = the mesh texture's |
+| `SIEmissiveMask…` | `ModulateTile` then `ModulateAlphaAddColourTile`: + texture × texture alpha after lighting (glows in the dark) |
+| `…Caustics…` | a second additive pass of the animated `CausticsBitmap` (`Water/Water` `Caustics00..`), projected in camera space with `CausticsTransform`, coloured `CausticsColour`: the underwater light ripples |
+| `SIGlass` | `One`/`InvSrcAlpha` (premultiplied), `ModulateAlphaTile` + `ShapeGlass(ShinyEnvMap)` (env added, alpha = texture × diffuse) |
+| `SIWater` | `SimpleWater`: no diffuse term; colour = `EnvCubemap` (the theme's cubemap, `Sky/EnvCubemap_<theme>`) × `EnvCubemapColour` + specular 0.4 / 150; alpha = Fresnel (`c + 0.7·(1−|cos|)·(1−c)`). Fallback `VerySimpleWater`: ambient (0.23, 0.38, 0.48), alpha 0.9, + `SIReflection(WaterEnvMap)`. The mesh's ftx is never sampled |
+| `SIFillZ` | `Zero`/`One`, depth write only: draws **no colour** (it keeps the park's water out of a boat's hull) |
+| `…DS` | default `_cull` = none |
 
-`AlphaRef` values seen: `0x08`(8), `0x32`(50), `0x64`(100), `0x80`(128),
-`0xD0`(208). The full 40-row table (all the `*Specular*` / `*Reflection*` /
-`*Chrome*` / `*Unlit*` permutations) is in `rct3tex.cpp:110-354`; they only
-differ from the representatives above in name and `AlphaRef`, never in a way
-that changes the opaque-vs-cutout decision.
+The env maps are real images: `EnvMapChrome`, `EnvMapShiny` and `EnvMapWater`
+are 256×256 `tex` of `Main.unique.ovl` (chrome: a bright landscape panorama;
+shiny: the same, darkened to ~12 % since it is added; water: a sky sphere map).
+The renderer binds them to the `ChromeEnvMap` / `ShinyEnvMap` / `WaterEnvMap`
+globals (decompiled `FUN_1003e5f2c` takes the `EnvMapShiny`, `EnvMapChrome`
+and `ShadowMapHorizon` textures, `FUN_1003e63f8` sets the `ShinyEnvMap`,
+`ChromeEnvMap` and `WaterEnvMap` globals).
+
+Variants used by the scenery of the install (materials of a full
+extraction): `SIOpaque` 4053, `SIAlphaMaskLow` 2831,
+`SIOpaqueSpecular50Reflection` 2470, `SIOpaqueSpecular50` 1648,
+`SIOpaqueGlossSpecular100` 1578, `SIOpaqueReflection` 616,
+`SIOpaqueGlossSpecular50` 538, `SIAlphaMask` 510, then 32 styles under 260
+each — 41 of the 56 in all.
+
+### 12.2 glTF mapping (`TxsStyle.cpp`, `apply_txs_style`)
+
+| Style feature | glTF |
+|---|---|
+| opaque, no test | `alphaMode` OPAQUE (texture alpha ignored) |
+| alpha test (`SIAlphaMask*`, `*Text`, `BillboardStandard`) | MASK, `alphaCutoff` = (AlphaRef + 1) / 255 (0.82, 0.40, 0.20, 0.51) |
+| `SrcAlpha` blend (`SIAlpha*`), `SIGlass` | BLEND (the extra `> 0x08` test is dropped) |
+| texture without an alpha plane | OPAQUE whatever the style: nothing to cut or blend |
+| `Lighting=false` | `KHR_materials_unlit` |
+| `SpecularEnable=false` | `KHR_materials_specular` `specularFactor` 0 (no highlight at all), roughness 1 |
+| Specular c, power n | `specularColorFactor` [c, c, c], roughness = (2 / (n + 2))^¼ (Blinn-Phong ↔ GGX: 0.55 for n = 20) |
+| gloss (× texture alpha) | `specularTexture` = the RGBA base image (the extension reads its alpha) |
+| added reflection (`Reflection`, `GlossReflection`) | dielectric, `specularFactor` 1, roughness 0.1 (the lookup is unfiltered: a mirror) |
+| Chrome | `metallicFactor` 1, roughness 0.05, base white (or the texture for ChromeModulate); the placeholder ftx is not embedded |
+| Alpha / AlphaMask Chrome | metal, base = a generated `<tex>_alpha` image (white, texture alpha) |
+| `SIGlass` | BLEND, `KHR_materials_ior` 1.5, roughness 0.1 |
+| `SIWater` | `KHR_materials_transmission` 1, ior 1.33, roughness 0.05, base (0.23, 0.38, 0.48) |
+| `SIEmissiveMask` | `emissiveFactor` 1, `emissiveTexture` = a generated `<tex>_emissive` (rgb × alpha) |
+| `SIFillZ` | BLEND, base (0, 0, 0, 0), unlit: invisible, as in the game |
+| `sides` = 1, `*DS` | `doubleSided` |
+
+Each material's `extras.style` repeats the style as read (`blend`,
+`alpha_ref`, `lit`, `specular`, `specular_power`, `specular_mask`, `env`,
+`env_map`, `emissive`, `caustics`, `depth_only`); `extras.texture_unused`
+marks a placeholder ftx (Chrome, Water, FillZ), `extras.texture_from` a
+texture the engine binds in place of the named one. The `.mtl` of
+`--types model` gets the same alpha class, `Ks` / `Ns` from the Specular
+colour and power, `d 0` for FillZ and `# unused:` for a placeholder.
+
+What glTF cannot say, and is therefore approximated:
+
+- **Which** environment is reflected: glTF reflects the viewer's
+  environment, the game a fixed image per style (`env_map` in the extras).
+  The additive reflection becomes a Fresnel-weighted dielectric one.
+- One roughness for a surface that has both a mirror reflection and a
+  power-20 highlight: the reflection wins (0.1 / 0.05).
+- `SIGlass`'s premultiplied blend (its colour is added even where alpha is
+  0) and `SIAlpha*`'s combined test + blend.
+- The Caustics pass (underwater, animated, camera-projected): recorded in
+  the extras, not drawn.
+- `SIWater`'s colour is the theme's cubemap and its alpha a Fresnel term;
+  transmission is the closest PBR equivalent.
+
+### 12.3 Textures that are in no OVL (« texture du moteur »)
+
+145 scenery `.glb` named textures that no OVL of the install defines. What
+the game does with each:
+
+| Name (glb count) | Style | Resolution |
+|---|---|---|
+| `chrome` (91), `fakeglass` (9), `fakeglass2sided` (6), `mirrorchrome`, `two`, `handlebars` | `SIOpaqueChrome` | the style samples `ChromeEnvMap` (EnvMapChrome:tex), never the ftx: placeholder name. Mirror metal, `texture_unused` |
+| `siwater` (17) | `SIWater` | the style samples the sky cubemap, never the ftx: transmission water, `texture_unused` |
+| `watermask` (15), `watemask` (1) | `SIFillZ` | depth only, no colour: invisible material, `texture_unused` |
+| `skycol` (SkySphere) | `SIOpaque` | the sky (`FUN_1005224d6`) loads `SkySphere:shs` with `SkyColour:tex` of the same pair (the time-of-day gradient) and draws one with the other: `texture_from` SkyColour:tex, embedded |
+| `station` (LaunchStation, Track59), `lim_hi` (Track33 halfloopmedium), `5default` (RhinoShelter proxy), `lightsphere` (Lights) | `SIOpaque`, `SIOpaqueReflection` | sampled, and defined nowhere — not in an OVL, not in the code (`strings`), not among the render targets. A dangling reference of the game's data; the engine's validation (`FUN_1004fd05c`) reports such an svd as « Unresolved FlexiTexture ». Exported untextured grey; `site/complete.py` lists them as « référence morte » |
+
+`nullbmp.common.ovl` holds the engine's 64×64 « missing bitmap » (`nullbmp:ftx`,
+the green splat); nothing shows that the four dangling names fall back to it,
+so it is not substituted.
 
 
 ## 13. Other structures recovered from rct3dump (for future work)
@@ -1189,7 +1294,7 @@ self-contained glTF 2.0 binary per item:
 | glTF | from |
 |---|---|
 | mesh primitives | one per sub-mesh (§8.2); positions/normals Z-mirrored, winding swapped (§10) |
-| materials | one per `(ftx, txs)`; `alphaMode` from the txs class (§12), `doubleSided` for cutouts/blend, `extras: {ftx, txs, recolorable}` |
+| materials | one per `(ftx, txs, sides)`; the style as rct3.dgf defines it (§12.2): `alphaMode` / cutoff, roughness, metal, `KHR_materials_specular` / `ior` / `transmission` / `unlit`, emissive; `doubleSided` from the sub-mesh's `sides`; `extras: {ftx, txs, style, recolorable, texture_unused, texture_from}` |
 | images | ftx (§3) / tex (§4) decoded and embedded as PNG — opaque copy for opaque materials, RGBA copy (alpha plane) for MASK/BLEND |
 | skin | bsh bone table (§8.6): joints = bones, hierarchy from `parent`, TRS from `local`, IBM = inverse(`world`) |
 | animations | one per `ban` on the LOD, tracks matched by bone name; translations Z-mirrored, axis-angle → quaternion with `(-x,-y,z)` axis, hemisphere-continuous, `LINEAR` |

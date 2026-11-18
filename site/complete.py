@@ -55,8 +55,16 @@ reported as soft). The .glb checks (svd, mms, ssk):
 and, without counting it against the resource:
 
     engine      the material names a texture that is in no OVL of the
-                install (chrome, siwater, fakeglass, watermask…): the game
-                builds it at run time, there is nothing to extract
+                install and that the engine does not make either (lim_hi,
+                5default, station, lightsphere): a dangling reference of the
+                game's own data, the game has no image for it either. A
+                material whose txs style never samples its texture
+                (SIOpaqueChrome draws ChromeEnvMap, SIWater the sky cubemap,
+                SIFillZ only depth: chrome / siwater / fakeglass / watermask
+                are placeholder names) has extras.texture_unused (.mtl:
+                `# unused:`) and is complete; one whose texture the engine
+                binds by code names it in extras.texture_from (SkySphere's
+                skycol → SkyColour:tex)
     skeleton    svd .glb with no mesh: its bsh has bones but 0 vertices (a
                 train car's pivot / bogie / link, whose body is another
                 svd); the .glb holds the skeleton and its animations
@@ -119,7 +127,7 @@ LABELS = {
     'anim': 'animations ban absentes',
     'head': 'tête sans animation',
     'missing': 'aucun .glb écrit',
-    'engine': 'texture du moteur (dans aucun OVL, pas un manque)',
+    'engine': 'texture dans aucun OVL ni faite par le moteur (référence morte du jeu, pas un manque)',
     'skeleton': 'squelette sans géométrie (pivot / bogie / attelage de wagon : bsh à 0 sommet)',
     'void': 'visuel vide (shs à 0 sommet ni os : pièces *joined_r de Track34, bogies, proxy invisible)',
     'billboard': 'billboard seul (quad texturé tourné vers la caméra, LOD type 4)',
@@ -505,7 +513,9 @@ def glb_problems(j: dict, blob: bytes, tag: str, pair_tags: Counter) -> list[tup
     found = []
     for m in j.get('materials', []):
         ex = m.get('extras', {})
-        named = ex.get('ftx') or ex.get('texture')
+        named = ex.get('texture_from') or ex.get('ftx') or ex.get('texture')
+        if ex.get('texture_unused'):
+            continue   # the txs style draws an env map / nothing: the name is a placeholder
         if named and str(named).lower() != 'null' and 'baseColorTexture' not in m.get('pbrMetallicRoughness', {}):
             found.append(('texture' if in_install(str(named)) else 'engine', str(named)))
     views = j.get('bufferViews', [])
@@ -976,7 +986,8 @@ def main() -> int:
                         for blk in mtl.split('newmtl ')[1:]:
                             m = re.search(r'# tex: (\S+)', blk)
                             if m:
-                                blocks.setdefault(m.group(1).lower(), []).append('map_Kd' in blk)
+                                blocks.setdefault(m.group(1).lower(), []).append(
+                                    'map_Kd' in blk or '# unused:' in blk)
                         for tx in dict.fromkeys(ftxs):
                             if tx.lower() in ('null:ftx', ':ftx'):
                                 continue

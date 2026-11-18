@@ -40,6 +40,10 @@ struct ShapePart {
     // shadow casters / collision geometry (VNStaticSurface_Create's mask,
     // rerct3 svd-lod notes). kNonVisualFlags below.
     std::uint32_t              texture_flags = 0;
+    // +0x14 sides: 1 = double-sided, 3 = single-sided (rct3-importer's
+    // StaticShapeMesh::sides). It is the `_cull` the engine hands the txs
+    // style (rct3.dgf: CullMode=_cull, CCW by default).
+    bool                       double_sided = false;
 };
 
 inline constexpr std::uint32_t kNonVisualFlags = 0x9000;

@@ -17,6 +17,7 @@ add_executable(ovl_tests
     test_gltf_writer.cpp
     test_gui_resources.cpp
     test_ovl_writer.cpp
+    test_txs_style.cpp
 )
 
 target_link_libraries(ovl_tests
