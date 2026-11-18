@@ -450,12 +450,14 @@ def cmd_host(a, people, rng):
 
 
 def cmd_queue(a, people, rng):
-    """A straight queue line of `--tiles` 4 m `qtd` Straight pieces along +Z, a ride entrance
-    at its head.
+    """A straight queue line of `--tiles` 4 m `qtd` Straight pieces joining a ride entrance.
 
-    The entrance's `peep01` (the guest paying, facing the booth at -Z) is put on the queue's
-    centre line (x = 0); the queue tiles follow it along +Z and every queued guest stands on the
-    centre line plus its RideQueueOffset, facing the head of the queue."""
+    Read from the guests the campaign parks were saved with (docs §20.7): the queue reaches
+    `StandardEntrance` through the -X edge of its tile, along the tile's centre line (z = 0);
+    the guest paying at `peep01` faces the booth (-Z) with the queue on its left, and paid
+    guests carry on towards +X. A Straight piece runs along its own X (its x = +-2 faces are
+    the joints, its z = +-2 faces the green skirts), so the tiles go at x = -4, -8...
+    Queued guests face +X, 0.3 m apart, each shifted sideways by its RideQueueOffset."""
     piece = Path(a.pieces) / "Straight.glb"
     host = {"asset": {"version": "2.0", "generator": "place_guests.py queue"},
             "scene": 0, "scenes": [{"nodes": []}], "nodes": [], "bufferViews": [], "accessors": []}
@@ -463,36 +465,29 @@ def cmd_queue(a, people, rng):
     groups = []
     if a.entrance:
         ej, eb = read_glb(a.entrance)
-        p1 = next(n for n in ej["nodes"] if n.get("name", "").lower() == "peep01")
-        px = p1.get("translation", [0, 0, 0])[0]
-        attach(host, hbin, None, [(ej, eb)], "entrance", {"translation": [-px, 0.0, 0.0]})
+        attach(host, hbin, None, [(ej, eb)], "entrance")
         if a.vendor:
             add_vendor(host, hbin, a.people_dir, a.vendor, a.vendor_anim, groups)
         g = parse_guest(a.first or "random:HandTicket", people, rng)
         parts, played = load_guest_parts(g, people, g["anim"] or "HandTicket", "guest1")
         groups.append(attach(host, hbin, find_node(host, "peep01"), parts, "guest1"))
         print(f"  guest1 on entrance 'peep01': {describe(g)}, {played}")
-    first_tile = 1 if a.entrance else 0
     for t in range(a.tiles):
         pj, pb = read_glb(piece)
-        # a Straight queue piece runs along its X (its x = +-2 faces are the hidden joints, the
-        # z = +-2 faces the visible green skirts): turn it a quarter so it runs along Z
-        attach(host, hbin, None, [(pj, pb)], f"queue_tile_{t}",
-               {"translation": [0.0, 0.0, 4.0 * (t + first_tile)], "rotation": [0.0, 0.7071068, 0.0, 0.7071068]})
+        attach(host, hbin, None, [(pj, pb)], f"queue_tile_{t}", {"translation": [-4.0 * (t + 1), 0.0, 0.0]})
     pool = a.mix.split(",") if a.mix else ["random"]
     start = 2 if a.entrance else 1
-    # the queued guests stand on the queue tiles; the entrance tile (|z| <= 2) holds the gate
-    # and the guest paying at peep01
-    z = (2.0 if a.entrance else -2.0) + a.spacing / 2
+    x = -2.0 - a.spacing / 2  # the queue tiles start at the entrance tile's -X edge
     for k in range(start, a.count + 1):
         g = parse_guest(f"{pool[k % len(pool)]}:{a.anim or 'Q-Idle'}", people, rng)
         parts, played = load_guest_parts(g, people, g["anim"], f"guest{k}")
-        # identity = facing -Z, like peep01 and the stall vendor (§8.6)
+        # identity faces -Z (§8.6); a quarter turn makes the guest face +X, the head of the queue.
         # RideQueueOffset: lateral offset from the centre line, uniform in [-1, 1] m (§20.7)
-        x = rng.uniform(-a.lateral, a.lateral)
-        groups.append(attach(host, hbin, None, parts, f"guest{k}", {"translation": [x, 0.0, z]}))
-        print(f"  guest{k} in queue at z={z:.2f} x={x:+.2f}: {describe(g)}, {played}")
-        z += a.spacing
+        z = rng.uniform(-a.lateral, a.lateral)
+        groups.append(attach(host, hbin, None, parts, f"guest{k}",
+                             {"translation": [x, 0.0, z], "rotation": [0.0, -0.7071068, 0.0, 0.7071068]}))
+        print(f"  guest{k} in queue at x={x:.2f} z={z:+.2f}: {describe(g)}, {played}")
+        x -= a.spacing
     finish(host, hbin, groups, a.output)
     print(f"{a.output}: queue of {a.tiles} tiles, {a.count} guests")
 

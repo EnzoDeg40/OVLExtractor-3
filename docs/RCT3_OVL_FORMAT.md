@@ -2253,9 +2253,21 @@ the line looks staggered. Guests not in a queue keep 0 or 0.8 there.
 `place_guests.py queue` does the same (`--spacing 0.3 --lateral 1.0`). The
 `qtd` `Straight` piece
 runs along its own **X**: its x = ±2 faces are the joints (a 1 % strip of the
-texture), its z = ±2 faces the visible green skirts. Open: which side of the
-`StandardEntrance` tile the queue joins (the turnstile `gate`, z +1.49, stands
-between `peep01` and the +Z edge).
+texture), its z = ±2 faces the visible green skirts.
+
+**Where the queue joins `StandardEntrance`** — same saves: the one guest caught
+in `SubState` 6 (`Queueing - Paying`, `InsectWorld`; sub-state names from Mac
+`FUN_1005e0c5a`: 0 Start, 1 PushingIn, 2 Queueing, 3 Waiting, 4 Entering,
+5 WaitingToPay, 6 Paying) faces the booth, and in its own frame the 15 guests
+queueing for that ride are all on its **left** (local x −1.3 … −6.1, z −0.2 …
++1.4, facing +X towards it), the guest who has just paid is 0.5 m to its
+**right** walking on (+X), the rest of the boarding guests further right.
+A guest's `WorldMatrix` rows are right, up, forward (`FacingAngle` 0 = +Z).
+In the entrance's glb (only Z mirrored), `peep01` faces the booth (−Z), so the
+queue comes in through the **−X edge** of the entrance tile, along the tile's
+centre line (z ≈ 0, `peep01` is 0.47 m off it towards the gate), and paid
+guests leave through +X; the turnstile `gate` (z +1.49) is beside the walkway,
+not across the queue. `place_guests.py queue` lays its tiles at x = −4, −8…
 
 **Assembling a guest** (as `Person` does, §20.2–20.4): for each slot (head,
 body, legs) one `ppg` drawn by weight among the groups of the same
