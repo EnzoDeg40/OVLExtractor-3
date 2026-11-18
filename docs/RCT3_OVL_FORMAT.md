@@ -296,7 +296,7 @@ item. Pure swatches (index 41): `0 #2f4343, 1 #839797, 2 #d3dbdb, …, 12
 its own palette / index / alpha pointers) and a frame sequence in `offsets[]`
 played at `fps`. `--types texture` writes frame 0 as `<name>.tga` and frame k
 as `<name>_fNN.tga` (plus `_rgba` copies when the frame has an alpha plane);
-the `.json` sidecar carries `fps` and `frame_sequence` (the `offsets[]` play
+the `.ftx.json` sidecar carries `fps` and `frame_sequence` (the `offsets[]` play
 order). The install has 20 animated flexitextures (2 to 16 frames: the queue
 TV `TVSeq` is a 16-frame on-ride video at 5 fps, `lavabubble`, `UfoLights`,
 `flexilight`…); all their 140 extra frames decode.

@@ -10,7 +10,7 @@ than with what the extractor believes it read, and opens what a full
 `-t all` extraction wrote:
 
     ftx    .tga of the header's width x height, _rgba.tga when a frame has
-           an alpha plane, _fNN.tga for every extra frame, .json sidecar
+           an alpha plane, _fNN.tga for every extra frame, .ftx.json sidecar
     tex    .tga of the page's size (FlicHeader of the tex -> flic -> btbl
            chain); a tex with no FlicStruct is a render target
     gsi    .tga of the rect's size, the rect inside its page
@@ -167,7 +167,7 @@ SOFT = {'engine', 'rendertarget', 'degenerate', 'nopage', 'empty', 'unk_doc',
 INDEX: set[str] = set()  # base names (lower case) of every ftx / tex of the install
 
 RULES = {
-    'ftx': '.tga à la taille de l’en-tête, _rgba si alpha, _fNN par image, .json',
+    'ftx': '.tga à la taille de l’en-tête, _rgba si alpha, _fNN par image, .ftx.json',
     'tex': '.tga à la taille de la page (FlicHeader)',
     'gsi': '.tga à la taille du rectangle, rectangle dans sa page',
     'snd': '.wav : canaux, fréquence, bits, octets et boucle de l’en-tête',
@@ -843,7 +843,7 @@ def main() -> int:
                     lost = [k for k in range(1, nframes) if not out(f'{name}_f{k:02d}.tga')]
                     if lost:
                         found.append(('frames', f'{len(lost)} sur {nframes - 1}'))
-                    side = load(out(name + '.json')) if out(name + '.json') else None
+                    side = load(out(name + '.ftx.json')) if out(name + '.ftx.json') else None
                     if not side or side.get('width') != w or side.get('height') != hgt or \
                             side.get('frame_count', 1) != nframes:
                         found.append(('sidecar', ''))

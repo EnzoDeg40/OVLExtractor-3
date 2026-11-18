@@ -652,7 +652,8 @@ bool extract_one(const OvlParser& parser,
     }
 
     auto raw_out = out_dir / (base + ".ovltex");
-    auto json_out = out_dir / (base + ".json");
+    // not <base>.json: a scenery item of the same name (Alpine:svd) writes its manifest there
+    auto json_out = out_dir / (base + ".ftx.json");
     if (!overwrite && std::filesystem::exists(raw_out)) {
         ctx.log("skip (exists): " + base);
         return true;

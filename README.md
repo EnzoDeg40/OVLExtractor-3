@@ -38,7 +38,7 @@ This project addresses both:
   loop chunk for the 58 / 334 ambient-SFX entries that are looping).
 - ✅ **Texture extractor** (`ftx` FlexiTexture, all format codes 3–9):
   indexed8 + BGRA palette + 8-bit alpha plane → opaque `.tga` and
-  `_rgba.tga`, with raw `.ovltex` + `.json` sidecar (recolor flags, frames).
+  `_rgba.tga`, with raw `.ovltex` + `.ftx.json` sidecar (recolor flags, frames).
   1594 / 1594 ftx of a full install decode.
 - ✅ **Texture extractor** (`tex` bitmap-table pages): every `tex` symbol is
   followed through the `tex → flic → btbl` chain and the per-loader
@@ -190,7 +190,7 @@ The `input` argument accepts:
 |---|---|
 | `--dump` | `OverlayDump_<name>_common.txt` and `_unique.txt` |
 | `--types sound` | `<symbol>.wav` per `snd` loader (mono or stereo PCM, plus `smpl` chunk if loop=1) |
-| `--types texture` | ftx: `<symbol>.ovltex` (raw block), `<symbol>.json` (metadata), `<symbol>.tga` (+ `_rgba.tga`); tex: `<symbol>.tga`, the page decoded from the bitmap table (DXT1/3/5, A8R8G8B8) |
+| `--types texture` | ftx: `<symbol>.ovltex` (raw block), `<symbol>.ftx.json` (metadata), `<symbol>.tga` (+ `_rgba.tga`); tex: `<symbol>.tga`, the page decoded from the bitmap table (DXT1/3/5, A8R8G8B8) |
 | `--types atlas` | `<symbol>.tga` per `gsi`, cropped from its parent texture (`ftx` or `tex` page) |
 | `--types font` | `<fct>.font.json` (face, metrics, glyph table with upright pixel rects) + `<fct>.tga` (glyph page) |
 | `--types text` | `<ovl>.txt.json` — every `txt` string of the pair as UTF-8 |

@@ -100,13 +100,13 @@ or `ftt`:
    alpha plane, `<symbol>_rgba.tga` with it (32-bit, top-down). The split is
    deliberate — the plane is only meaningful where an alpha-tested material
    samples the texture and is often 0 elsewhere (format docs §3.5).
-6. Write `<symbol>.json` sidecar with parsed header fields.
+6. Write `<symbol>.ftx.json` sidecar with parsed header fields (not `<symbol>.json`: a scenery item of the same name, e.g. `Alpine:svd` next to `Alpine:ftx`, writes its manifest there).
 
 Output per linked file:
 - `<symbol>.tga`       — opaque, viewable in any tool
 - `<symbol>_rgba.tga`  — same pixels + the ftx alpha plane (cut-outs)
 - `<symbol>.ovltex`    — raw bytes (for offline RE)
-- `<symbol>.json`      — `{symbol, loader_tag, format_code, width, height,
+- `<symbol>.ftx.json`  — `{symbol, loader_tag, format_code, width, height,
                           recolorable, frame_count, has_alpha_plane,
                           pixel_internal_offset, raw_block_size}`
 
@@ -605,7 +605,7 @@ ovlextract [options] <input>
 |---|---|
 | `--dump` | `OverlayDump_<name>_common.txt` and `_unique.txt` |
 | `--types sound` | `<symbol>.wav` per `snd` loader (mono or stereo PCM, optional `smpl` loop chunk) |
-| `--types texture` | ftx: `<symbol>.ovltex` (raw block) + `<symbol>.json` (metadata) + `<symbol>.tga` / `_rgba.tga`; tex: `<symbol>.tga` (page level 0) |
+| `--types texture` | ftx: `<symbol>.ovltex` (raw block) + `<symbol>.ftx.json` (metadata) + `<symbol>.tga` / `_rgba.tga`; tex: `<symbol>.tga` (page level 0) |
 | `--types atlas` | `<symbol>.tga` per resolvable `gsi` (ftx- or tex-backed) |
 | `--types font` | `<fct>.font.json` (face, metrics, glyph table) + `<fct>.tga` (glyph page, upright) |
 | `--types text` | `<ovl>.txt.json` — every `txt` string of the pair, UTF-8 |
