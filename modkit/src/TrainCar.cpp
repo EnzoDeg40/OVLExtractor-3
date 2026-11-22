@@ -683,6 +683,14 @@ void copy_set_pair(const fs::path& common, const fs::path& unique_, const fs::pa
 
 fs::path build_trackset(const TrackSet& ts, const fs::path& game_assets, const fs::path& out_assets) {
     check_name(ts.name, "track set name");
+    // The game's SIDDatabase (SIDDatabaseEntry::v3, FUN_100a9c11a) treats any Tracks\Coasters\<X> folder whose
+    // name does not start with "Track" as a RIDE: it opens the overlay for a moment to read ride data and drops it
+    // within the same resource change. That leaves a created-but-never-loaded Resource_OverlayData whose
+    // destructor hits an int3 (Resource_SymbolNotifier link check) when a park using the set is loaded right after
+    // start-up. Track sets must be named Track<…> like the game's (Track21, Track15…).
+    if (ts.name.rfind("Track", 0) != 0)
+        throw std::runtime_error("track set " + ts.name + ": the name must start with \"Track\" (e.g. TrackMC); "
+                                 "the game takes any other Tracks/Coasters folder for a ride and crashes on park load");
     const std::vector<std::string> pieces = ts.pieces.empty() ? std::vector<std::string>{} : trackset_pieces(game_assets, ts.base);
     if (!pieces.empty()) {  // the overwritten names must stay distinct
         std::set<std::string> seen;

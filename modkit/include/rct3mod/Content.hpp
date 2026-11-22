@@ -131,7 +131,7 @@ struct Design {
 };
 // A track set copied under a new name with some of its textures repainted.
 struct TrackSet {
-    std::string                     name;      // new folder / file stem
+    std::string                     name;      // new folder / file stem; must start with "Track" (see build_trackset)
     fs::path                        base;      // e.g. tracks/coasters/Track21 (relative to Assets)
     std::map<std::string, fs::path> textures;  // ftx name -> picture
     // Piece prefix: every piece's symbols (Straight:tks / :sid / :svd, Straight_HI:shs, Straightl_spline:spl…)
