@@ -65,7 +65,12 @@ Ftx picture_ftx(Ftx t, const fs::path& picture) {
         }
     if (opaque) f.alpha.reset();
     else f.alpha = a;
+    // +0 scale: log2 size class, width = height = 2^scale; 8 = free dimensions (docs/RCT3_OVL_FORMAT.md §3)
+    std::uint32_t scale = 8;
+    if (pic.w == pic.h)
+        for (scale = 0; (1 << scale) < pic.w; ++scale) {}
     for (Bytes* r : {&t.raw, &f.raw}) {
+        put32(*r, 0, scale);
         put32(*r, 4, std::uint32_t(pic.w));
         put32(*r, 8, std::uint32_t(pic.h));
     }
