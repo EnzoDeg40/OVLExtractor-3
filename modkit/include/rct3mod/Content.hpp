@@ -137,7 +137,28 @@ struct TrackSet {
     fs::path                        meshes;
     std::vector<std::string>        mesh_ftx;
     std::vector<std::string>        hide;
+    // Support style of the pieces (sid.supports, e.g. "ts3") replaced by a [[supportset]]: set by build_mod
+    std::string                     supports;           // the [[supportset]] name
+    std::string                     supports_from;      // its base style
+    std::string                     supports_registry;  // optional reference to its sid pair (see build_mod)
+    // Footprint squares that get no support column (by base piece name, square index lz * w + lx)
+    std::map<std::string, std::vector<int>> drop_columns;
 };
+// A support style (Supports/<style>: column pieces) copied as another style: the pieces' pairs, their texture
+// pair (as <name>Textures) and the style's sids out of the global registry (as <name>Supports), every "<style>"
+// renamed (case-insensitive). The support manager files sids of type 12..17 by their style string, so the copy is
+// a style of its own once <name>Supports is added to the game's SIDDatabase (done by the add-on's patch dylib, like
+// the game's Supports/Supports); a [[trackset]] uses it with supports = "<name>".
+struct SupportSet {
+    std::string                     name;
+    fs::path                        base = "Supports/ts3";
+    fs::path                        registry = "Supports/Supports";
+    fs::path                        texture_pair;      // e.g. tracks/SharedTextures/ts3 (holds <style>:ftx)
+    std::map<std::string, fs::path> textures;
+    fs::path                        meshes;
+    std::vector<std::string>        mesh_ftx;
+};
+fs::path build_supportset(const SupportSet& s, const fs::path& game_assets, const fs::path& out_assets);
 // The renamer of a track set's piece symbols (see TrackSet::pieces): `piece_names` are the base set's tks
 // names (without ":tks"); returns s unchanged when it is not a piece symbol.
 std::string rename_piece_symbol(const std::string& s, const std::vector<std::string>& piece_names, const std::string& prefix);

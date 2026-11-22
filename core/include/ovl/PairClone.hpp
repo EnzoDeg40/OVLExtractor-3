@@ -48,6 +48,11 @@ struct CloneHooks {
     // add blocks and fields (CloneContext::copy_fields replicates the pointers,
     // string pointers and symbol references of an original range).
     std::function<void(struct CloneContext&)> extend;
+    // Symbols to keep, by original name ("Name:tag"); a dropped symbol takes its loader
+    // reference and that loader's symbol references with it (the data stays, unreferenced).
+    std::function<bool(const std::string& name)> keep_symbol;
+    // File references added after the pair's own, per side.
+    std::vector<std::pair<OvlSide, std::string>> extra_references;
     // Keep the source symbol / symbol-reference order (default: the game's
     // sorted order, recomputed — needed when names change).
     bool keep_order = false;

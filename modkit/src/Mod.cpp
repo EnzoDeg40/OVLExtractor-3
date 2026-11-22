@@ -198,6 +198,12 @@ Mod load_mod(const fs::path& dir) {
             ts.name = req_str(*t, "name", where);
             ts.base = req_str(*t, "base", where);
             ts.pieces = opt_str(*t, "pieces");
+            ts.supports = opt_str(*t, "supports");
+            if (auto* dc = (*t)["drop_columns"].as_table())
+                for (auto& [k, val] : *dc)
+                    if (auto* arr = val.as_array())
+                        for (auto& x : *arr)
+                            if (auto n = x.value<std::int64_t>()) ts.drop_columns[std::string(k.str())].push_back(int(*n));
             if (auto me = opt_str(*t, "meshes"); !me.empty()) ts.meshes = resolve(dir, me);
             ts.mesh_ftx = str_list(*t, "mesh_ftx");
             ts.hide = str_list(*t, "hide");
@@ -206,6 +212,23 @@ Mod load_mod(const fs::path& dir) {
                 for (auto& [k, val] : *tx)
                     if (auto s = val.value<std::string>()) ts.textures[std::string(k.str())] = resolve(dir, *s);
             m.tracksets.push_back(std::move(ts));
+        }
+    if (auto* a = root["supportset"].as_array())
+        for (std::size_t i = 0; i < a->size(); ++i) {
+            auto* t = (*a)[i].as_table();
+            const std::string where = "[[supportset]] #" + std::to_string(i + 1);
+            if (!t) bad(where, "not a table");
+            SupportSet p;
+            p.name = req_str(*t, "name", where);
+            if (auto b = opt_str(*t, "base"); !b.empty()) p.base = b;
+            if (auto b = opt_str(*t, "registry"); !b.empty()) p.registry = b;
+            p.texture_pair = req_str(*t, "texture_pair", where);
+            if (auto* tx = (*t)["textures"].as_table())
+                for (auto& [k, val] : *tx)
+                    if (auto s = val.value<std::string>()) p.textures[std::string(k.str())] = resolve(dir, *s);
+            if (auto me = opt_str(*t, "meshes"); !me.empty()) p.meshes = resolve(dir, me);
+            p.mesh_ftx = str_list(*t, "mesh_ftx");
+            m.supportsets.push_back(std::move(p));
         }
     if (auto* a = root["platform"].as_array())
         for (std::size_t i = 0; i < a->size(); ++i) {
@@ -248,7 +271,7 @@ Mod load_mod(const fs::path& dir) {
         if (p.index < 2) bad("[pack]", "index must be 2 or more (0 and 1 are Soaked! and Wild!)");
         m.pack = p;
     }
-    if (m.paths.empty() && m.scenery.empty() && m.rides.empty() && m.trains.empty() && m.designs.empty() && m.tracksets.empty() && m.platforms.empty() && !m.pack)
+    if (m.paths.empty() && m.scenery.empty() && m.rides.empty() && m.trains.empty() && m.designs.empty() && m.tracksets.empty() && m.platforms.empty() && m.supportsets.empty() && !m.pack)
         bad("", "no [[path]], [[scenery]], [[ride]] or [pack]");
 
     // Names must not collide inside the mod (one Style pair per folder).
@@ -322,7 +345,19 @@ std::vector<fs::path> build_mod(const Mod& m, const fs::path& game_assets, const
             throw std::runtime_error("train " + t.name + ": no [[platform]] named " + t.platform);
         build_train(t, game_assets, out_assets);
     }
-    for (auto& ts : m.tracksets) build_trackset(ts, game_assets, out_assets);
+    for (auto& s : m.supportsets) build_supportset(s, game_assets, out_assets);
+    for (auto ts : m.tracksets) {
+        if (!ts.supports.empty()) {
+            const SupportSet* ss = nullptr;
+            for (auto& s : m.supportsets)
+                if (s.name == ts.supports) ss = &s;
+            if (!ss) throw std::runtime_error("track set " + ts.name + ": no [[supportset]] named " + ts.supports);
+            ts.supports_from = ss->base.filename().string();
+            // Its sid pair (Supports/<name>/<name>Supports) is not loaded by the track set: the game only
+            // files support sids of overlays added to its SIDDatabase (rct3_minecraft patch, FUN_100aa0f9c).
+        }
+        build_trackset(ts, game_assets, out_assets);
+    }
     for (auto& p : m.platforms) build_platform(p, game_assets, out_assets);
     for (auto r : m.rides) {
         for (auto& ts : m.tracksets)

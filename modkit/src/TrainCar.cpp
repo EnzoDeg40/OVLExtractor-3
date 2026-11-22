@@ -108,6 +108,14 @@ std::string lower(std::string s) {
     return s;
 }
 
+std::string replace_ci(const std::string& s, const std::string& from, const std::string& to) {
+    const std::string ls = lower(s), lf = lower(from);
+    std::string out;
+    std::size_t i = 0;
+    for (std::size_t j; (j = ls.find(lf, i)) != std::string::npos; i = j + lf.size()) out += s.substr(i, j - i) + to;
+    return out + s.substr(i);
+}
+
 }  // namespace
 
 fs::path build_train(const TrainCar& t, const fs::path& game_assets, const fs::path& out_assets) {
@@ -436,6 +444,9 @@ struct PairCopy {
     // Repainted textures get this prefix ("<set>_"): the game resolves ftx names across overlays, the base set's
     // users must keep the original texture.
     std::string                     ftx_prefix;
+    std::function<bool(const std::string&)>       keep_symbol;       // see CloneHooks
+    std::map<std::string, std::vector<int>>      drop_columns;      // lower(sid name) -> footprint squares
+    std::vector<std::pair<OvlSide, std::string>> extra_references;
 };
 
 void copy_set_pair(const fs::path& common, const fs::path& unique_, const fs::path& out_common,
@@ -453,13 +464,35 @@ void copy_set_pair(const fs::path& common, const fs::path& unique_, const fs::pa
         if (it == pc.textures.end()) continue;
         const std::uint32_t info = o.data;
         const int w = int(v.u32(info + 4)), h = int(v.u32(info + 8));
-        auto q = img::quantise(img::resize(img::read_image(it->second), w, h));
+        const img::Image pic = img::resize(img::read_image(it->second), w, h);
+        auto q = img::quantise(pic);
         const std::uint32_t frame = *v.ptr(info + 0x20);
         patches.push_back({*v.ptr(frame + 0x10), q.palette_bgra});
         patches.push_back({*v.ptr(frame + 0x14), q.indices});
+        if (auto ap = v.ptr(frame + 0x18)) {  // separate alpha plane (cut-out textures): the picture's alpha
+            Bytes a(std::size_t(w) * std::size_t(h));
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) a[std::size_t(y) * std::size_t(w) + std::size_t(x)] = pic.at(x, y)[3];
+            patches.push_back({*ap, a});
+        }
         patches.push_back({info + 0x10, Bytes(4, 0)});
         patches.push_back({frame + 0x0C, Bytes(4, 0)});
         painted.insert(it->first);
+    }
+    // ---- support columns dropped: the square's "has a column" flag (cell +0, bit 1) cleared
+    for (auto& o : v.objects()) {
+        if (o.tag != "sid") continue;
+        auto it = pc.drop_columns.find(lower(base_name(o.name)));
+        if (it == pc.drop_columns.end()) continue;
+        const std::uint32_t n = v.u32(o.data + 0x10) * v.u32(o.data + 0x14);
+        const auto cells = v.ptr(o.data + 0x18);
+        for (int i : it->second) {
+            if (!cells || i < 0 || std::uint32_t(i) >= n)
+                throw std::runtime_error(o.name + ": no footprint square " + std::to_string(i));
+            Bytes f(4, 0);
+            le32(f, 0, v.u32(*cells + 20 * std::uint32_t(i)) & ~2u);
+            patches.push_back({*cells + 20 * std::uint32_t(i), f});
+        }
     }
     // ---- new geometry (TrackSet::meshes) and hidden sub-meshes
     struct MeshEdit {
@@ -607,7 +640,7 @@ void copy_set_pair(const fs::path& common, const fs::path& unique_, const fs::pa
         auto it = ftx_retarget.find(lower(s));
         const std::string r = it != ftx_retarget.end() ? it->second : s;
         for (auto& [k, pic] : pc.textures)
-            if (lower(r) == lower(k + ":ftx")) return pc.ftx_prefix + r;
+            if (lower(r) == lower(k + ":ftx")) return pc.ftx_prefix + pc.rename(r);
         return it != ftx_retarget.end() ? r : pc.rename(s);
     };
     if (!edits.empty())
@@ -639,6 +672,8 @@ void copy_set_pair(const fs::path& common, const fs::path& unique_, const fs::pa
             }
         };
     h.rename_reference = pc.rename_ref;
+    h.keep_symbol = pc.keep_symbol;
+    h.extra_references = pc.extra_references;
     h.patch_block = [&](std::uint32_t start, Bytes& data) {
         for (auto& p : patches)
             if (p.addr >= start && p.addr + p.data.size() <= start + data.size())
@@ -671,13 +706,19 @@ fs::path build_trackset(const TrackSet& ts, const fs::path& game_assets, const f
         if (!ends_with(fn, ".common.ovl")) continue;
         const std::string stem = strip_suffix(fn, ".common.ovl");
         PairCopy pc;
-        pc.rename = [&](const std::string& s) { return rename_piece_symbol(replace_all(s, base, ts.name), pieces, ts.pieces); };
+        pc.rename = [&](const std::string& s) {
+            if (!ts.supports.empty() && lower(s) == lower(ts.supports_from)) return ts.supports;  // sid.supports
+            return rename_piece_symbol(replace_all(s, base, ts.name), pieces, ts.pieces);
+        };
+        if (!ts.supports_registry.empty() && lower(stem) == lower(base))  // the sids' pair loads the style's pieces
+            pc.extra_references.push_back({OvlSide::Unique, ts.supports_registry});
         pc.rename_ref = [&](const std::string& s) { return replace_all(s, base, ts.name); };
         pc.textures = ts.textures;
         pc.meshes = ts.meshes;
         pc.mesh_ftx = ts.mesh_ftx;
         pc.hide = ts.hide;
         pc.ftx_prefix = ts.name + "_";
+        for (auto& [piece, squares] : ts.drop_columns) pc.drop_columns[lower(piece)] = squares;
         const std::string ostem = replace_all(stem, base, ts.name);
         copy_set_pair(e.path(), src / (stem + ".unique.ovl"), out_assets / folder / (ostem + ".common.ovl"),
                       out_assets / folder / (ostem + ".unique.ovl"), pc, painted);
@@ -688,15 +729,6 @@ fs::path build_trackset(const TrackSet& ts, const fs::path& game_assets, const f
 }
 
 
-namespace {
-std::string replace_ci(const std::string& s, const std::string& from, const std::string& to) {
-    const std::string ls = lower(s), lf = lower(from);
-    std::string out;
-    std::size_t i = 0;
-    for (std::size_t j; (j = ls.find(lf, i)) != std::string::npos; i = j + lf.size()) out += s.substr(i, j - i) + to;
-    return out + s.substr(i);
-}
-}  // namespace
 
 fs::path build_platform(const Platform& p, const fs::path& game_assets, const fs::path& out_assets) {
     check_name(p.name, "platform name");
@@ -735,6 +767,62 @@ fs::path build_platform(const Platform& p, const fs::path& game_assets, const fs
     for (auto& [name, pic] : p.textures)
         if (!painted.count(name)) throw std::runtime_error("platform " + p.name + ": no " + name + ":ftx in " + type);
     return p.base.parent_path();
+}
+
+
+fs::path build_supportset(const SupportSet& ss, const fs::path& game_assets, const fs::path& out_assets) {
+    check_name(ss.name, "support set name");
+    const fs::path src = game_assets / ss.base;
+    const std::string style = ss.base.filename().string();
+    if (!fs::is_directory(src)) throw std::runtime_error("support set: no folder " + ss.base.string());
+    const fs::path folder = ss.base.parent_path() / ss.name;
+    fs::create_directories(out_assets / folder);
+    PairCopy pc;
+    pc.rename = [&](const std::string& s) { return ends_with(lower(s), ":txt") ? s : replace_ci(s, style, ss.name); };
+    pc.rename_ref = pc.rename;
+    pc.textures = ss.textures;
+    pc.meshes = ss.meshes;
+    pc.mesh_ftx = ss.mesh_ftx;
+    std::set<std::string> painted;
+    auto unique_of = [](const fs::path& common) {
+        const std::string fn = common.filename().string();
+        const std::string stem = fn.substr(0, fn.size() - std::string(".common.ovl").size());
+        for (auto u : {".unique.ovl", ".Unique.ovl"})
+            if (fs::exists(common.parent_path() / (stem + u))) return common.parent_path() / (stem + u);
+        throw std::runtime_error("no unique side for " + common.string());
+    };
+    // the pieces (shapes + visuals)
+    for (auto& e : fs::directory_iterator(src)) {
+        const std::string fn = e.path().filename().string();
+        if (!ends_with(lower(fn), ".common.ovl")) continue;
+        const std::string stem = fn.substr(0, fn.size() - std::string(".common.ovl").size());
+        if (lower(stem) == lower(style + "Textures")) continue;  // replaced by the texture pair below
+        const std::string ostem = replace_ci(stem, style, ss.name);
+        copy_set_pair(e.path(), unique_of(e.path()), out_assets / folder / (ostem + ".common.ovl"),
+                      out_assets / folder / (ostem + ".unique.ovl"), pc, painted);
+    }
+    // the texture the pieces name (<style>:ftx), as <name>Textures (the pieces reference "<style>Textures")
+    {
+        const fs::path tc = game_assets / (ss.texture_pair.string() + ".common.ovl");
+        PairCopy tp = pc;
+        tp.meshes.clear();
+        copy_set_pair(tc, unique_of(tc), out_assets / folder / (ss.name + "Textures.common.ovl"),
+                      out_assets / folder / (ss.name + "Textures.unique.ovl"), tp, painted);
+    }
+    // the style's sids, from the global registry (Supports.common.ovl), alone: the support manager files every
+    // sid of type 12..17 under its style string, so they make the style <name>
+    {
+        const fs::path rc = game_assets / (ss.registry.string() + ".common.ovl");
+        PairCopy rp = pc;
+        rp.meshes.clear();
+        rp.textures.clear();
+        rp.keep_symbol = [&](const std::string& n) { return lower(n).rfind(lower(style) + "_", 0) == 0; };
+        copy_set_pair(rc, unique_of(rc), out_assets / folder / (ss.name + "Supports.common.ovl"),
+                      out_assets / folder / (ss.name + "Supports.unique.ovl"), rp, painted);
+    }
+    for (auto& [name, pic] : ss.textures)
+        if (!painted.count(name)) throw std::runtime_error("support set " + ss.name + ": no " + name + ":ftx");
+    return folder;
 }
 
 }  // namespace rct3mod

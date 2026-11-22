@@ -42,6 +42,7 @@ struct Mod {
     std::vector<Design>      designs;
     std::vector<TrackSet>    tracksets;
     std::vector<Platform>    platforms;
+    std::vector<SupportSet>  supportsets;
     std::optional<ContentPack> pack;  // [pack] index / title
 };
 

@@ -114,6 +114,7 @@ OvlBuilder clone_pair(const std::array<OvlImage, 2>& im, const CloneHooks& h) {
     for (std::size_t s = 0; s < 2; ++s)
         for (auto& r : im[s].references)
             b.add_file_reference(OvlSide(s), h.rename_reference ? h.rename_reference(r) : r);
+    for (auto& [side, r] : h.extra_references) b.add_file_reference(side, r);
 
     std::map<std::size_t, BlockRef> user;  // index in `placed` -> builder block
     for (std::size_t k = 0; k < placed.size(); ++k) {
@@ -194,9 +195,14 @@ OvlBuilder clone_pair(const std::array<OvlImage, 2>& im, const CloneHooks& h) {
         const Bytes& st = bytes_of(sp);
         const Bytes& lt = bytes_of(lp);
         std::map<std::uint32_t, std::string> symname;
+        std::set<std::uint32_t> dropped;  // symbol slots left out (keep_symbol)
         for (std::uint32_t a = 0; a + symsize <= st.size(); a += symsize) {
             auto name = str_at(rd32(st, a));
             symname[sp.start + a] = name;
+            if (h.keep_symbol && !h.keep_symbol(raw_at(rd32(st, a)))) {
+                dropped.insert(sp.start + a);
+                continue;
+            }
             std::optional<std::uint16_t> unk;
             std::uint32_t isptr = v == 5 ? rd16(st, a + 8) : rd32(st, a + 8);
             if (v == 5) unk = rd16(st, a + 10);
@@ -221,8 +227,11 @@ OvlBuilder clone_pair(const std::array<OvlImage, 2>& im, const CloneHooks& h) {
         const Bytes& post = im[s].post_relocations;
         std::size_t pp = v == 4 ? 4 : 0;
         if (v == 4 && rd32(post, 0) != 0) throw OvlError("v4 post word != 0");
+        std::map<std::uint32_t, std::uint32_t> loader_index;  // original -> kept
+        std::uint32_t kept_loaders = 0;
         for (std::uint32_t k = 0; k * 20 < lt.size(); ++k) {
             std::uint32_t a = k * 20;
+            bool drop = false;
             OvlBuilder::LoaderRefSpec spec;
             spec.loader_type = rd32(lt, a);
             if (relocs.count(lp.start + a + 4)) spec.data = data_loc(rd32(lt, a + 4));
@@ -234,6 +243,7 @@ OvlBuilder clone_pair(const std::array<OvlImage, 2>& im, const CloneHooks& h) {
                 auto it = symname.find(rd32(lt, a + 12));
                 if (it == symname.end()) throw OvlError("loader symbol not in table");
                 spec.symbol = it->second;
+                drop = dropped.count(rd32(lt, a + 12)) > 0;
             } else if (rd32(lt, a + 12)) throw OvlError("loader symbol not relocated");
             for (std::uint32_t c = 0; c < nchunks; ++c) {
                 std::uint32_t sz = rd32(post, pp);
@@ -241,8 +251,10 @@ OvlBuilder clone_pair(const std::array<OvlImage, 2>& im, const CloneHooks& h) {
                                                post.begin() + std::ptrdiff_t(pp + 4 + sz));
                 pp += 4 + sz;
             }
+            if (drop) continue;
             if (h.patch_extra) h.patch_extra(side, k, spec.extra_chunks);
             spec.v5_extra = v5x[k];
+            loader_index[k] = kept_loaders++;
             b.add_loader_ref(side, std::move(spec));
         }
         b.set_trailer(side, Bytes(post.begin() + std::ptrdiff_t(pp), post.end()));
@@ -252,9 +264,10 @@ OvlBuilder clone_pair(const std::array<OvlImage, 2>& im, const CloneHooks& h) {
             for (std::uint32_t a = 0; a + symsize <= rt.size(); a += symsize) {
                 std::uint32_t l = rd32(rt, a + 8);
                 if (l < lp.start || (l - lp.start) % 20) throw OvlError("symref loader pointer");
-                b.add_symbol_ref(side, (l - lp.start) / 20, locate(rd32(rt, a), true),
-                                 str_at(rd32(rt, a + 4)));
-                symrefs_seen.push_back({side, (l - lp.start) / 20, rd32(rt, a), str_at(rd32(rt, a + 4))});
+                auto li = loader_index.find((l - lp.start) / 20);
+                if (li == loader_index.end()) continue;  // its loader was dropped
+                b.add_symbol_ref(side, li->second, locate(rd32(rt, a), true), str_at(rd32(rt, a + 4)));
+                symrefs_seen.push_back({side, li->second, rd32(rt, a), str_at(rd32(rt, a + 4))});
             }
         }
     }
