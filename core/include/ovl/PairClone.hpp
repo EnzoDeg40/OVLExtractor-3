@@ -19,6 +19,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -36,9 +37,29 @@ struct CloneHooks {
     std::function<void(std::uint32_t start, Bytes& data)> patch_block;
     // A loader reference's extra-data chunks, by side and loader index.
     std::function<void(OvlSide side, std::uint32_t loader, std::vector<Bytes>& chunks)> patch_extra;
+    // Where a symbol's or loader reference's data now lives (by its original
+    // address); nullopt keeps it. Lets a caller move an object into a block it
+    // added in `extend`.
+    std::function<std::optional<Loc>(std::uint32_t addr)> remap_data;
+    // Called once the original blocks are in the builder, before pointers and
+    // symbols: add blocks that remap_data will point at (filled in extend).
+    std::function<void(OvlBuilder&, std::function<Loc(std::uint32_t)> locate)> reserve;
+    // Called once every original block, pointer and loader is in the builder:
+    // add blocks and fields (CloneContext::copy_fields replicates the pointers,
+    // string pointers and symbol references of an original range).
+    std::function<void(struct CloneContext&)> extend;
     // Keep the source symbol / symbol-reference order (default: the game's
     // sorted order, recomputed — needed when names change).
     bool keep_order = false;
+};
+
+struct CloneContext {
+    OvlBuilder&                                        b;
+    std::function<Loc(std::uint32_t addr)>             locate;       // original address -> builder location
+    std::function<OvlSide(std::uint32_t addr)>         side_of;      // side of the original block holding addr
+    // Copy the relocated pointers, string pointers and symbol references of the
+    // original range [src, src + len) onto `dst` (bytes are the caller's).
+    std::function<void(std::uint32_t src, std::uint32_t len, Loc dst)> copy_fields;
 };
 
 OvlBuilder clone_pair(const std::array<OvlImage, 2>& im, const CloneHooks& hooks = {});

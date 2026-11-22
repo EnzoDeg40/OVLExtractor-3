@@ -138,6 +138,19 @@ OvlBuilder clone_pair(const std::array<OvlImage, 2>& im, const CloneHooks& h) {
         throw OvlError("pointer outside the file");
     };
 
+    if (h.reserve) h.reserve(b, [&](std::uint32_t a) { return locate(a, false); });
+    struct SymRefRec {
+        OvlSide       side;
+        std::uint32_t loader, slot;
+        std::string   name;
+    };
+    std::vector<SymRefRec> symrefs_seen;
+    auto data_loc = [&](std::uint32_t a) -> Loc {
+        if (h.remap_data)
+            if (auto l = h.remap_data(a)) return *l;
+        return locate(a, false);
+    };
+
     // Pointer fields of user blocks.
     std::set<std::uint32_t> table_slots;
     for (std::size_t s = 0; s < 2; ++s) {
@@ -190,7 +203,7 @@ OvlBuilder clone_pair(const std::array<OvlImage, 2>& im, const CloneHooks& h) {
             bool reloc = relocs.count(sp.start + a + 4) > 0;
             if (reloc != (isptr != 0)) throw OvlError("isptr != relocated");
             if (v != 1 && rd32(st, a + 12) != symbol_hash(raw_at(rd32(st, a)))) throw OvlError("hash mismatch");
-            if (reloc) b.add_symbol(side, name, locate(rd32(st, a + 4), false), unk);
+            if (reloc) b.add_symbol(side, name, data_loc(rd32(st, a + 4)), unk);
             else b.add_data_symbol(side, name, rd32(st, a + 4), unk);
         }
         // v5 extra-data records, by loader index.
@@ -212,7 +225,7 @@ OvlBuilder clone_pair(const std::array<OvlImage, 2>& im, const CloneHooks& h) {
             std::uint32_t a = k * 20;
             OvlBuilder::LoaderRefSpec spec;
             spec.loader_type = rd32(lt, a);
-            if (relocs.count(lp.start + a + 4)) spec.data = locate(rd32(lt, a + 4), false);
+            if (relocs.count(lp.start + a + 4)) spec.data = data_loc(rd32(lt, a + 4));
             else if (rd32(lt, a + 4)) throw OvlError("loader data not relocated");
             std::uint32_t ex = rd32(lt, a + 8);
             std::uint32_t nchunks = v == 5 ? (ex & 0xFFFF) : ex;
@@ -241,8 +254,34 @@ OvlBuilder clone_pair(const std::array<OvlImage, 2>& im, const CloneHooks& h) {
                 if (l < lp.start || (l - lp.start) % 20) throw OvlError("symref loader pointer");
                 b.add_symbol_ref(side, (l - lp.start) / 20, locate(rd32(rt, a), true),
                                  str_at(rd32(rt, a + 4)));
+                symrefs_seen.push_back({side, (l - lp.start) / 20, rd32(rt, a), str_at(rd32(rt, a + 4))});
             }
         }
+    }
+    if (h.extend) {
+        CloneContext ctx{b, [&](std::uint32_t a) { return locate(a, false); },
+                         [&](std::uint32_t a) {
+                             for (auto& p : placed)
+                                 if (a >= p.start && a < p.start + p.size) return OvlSide(p.side);
+                             throw OvlError("address outside the file");
+                         },
+                         {}};
+        ctx.copy_fields = [&](std::uint32_t src, std::uint32_t len, Loc dst) {
+            for (auto r : relocs) {
+                if (r < src || r >= src + len || table_slots.count(r)) continue;
+                std::size_t pk = 0;
+                for (std::size_t k = 0; k < placed.size(); ++k)
+                    if (r >= placed[k].start && r < placed[k].start + placed[k].size) pk = k;
+                std::uint32_t t = rd32(bytes_of(placed[pk]), r - placed[pk].start);
+                Loc slot{dst.block, dst.offset + (r - src)};
+                if (t >= strp.start && t < strp.start + strp.size) b.set_string_pointer(slot, str_at(t));
+                else b.set_pointer(slot, locate(t, false));
+            }
+            for (auto& sr : symrefs_seen)
+                if (sr.slot >= src && sr.slot < src + len)
+                    b.add_symbol_ref(sr.side, sr.loader, Loc{dst.block, dst.offset + (sr.slot - src)}, sr.name);
+        };
+        h.extend(ctx);
     }
     return b;
 }

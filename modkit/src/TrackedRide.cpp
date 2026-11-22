@@ -48,9 +48,8 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
         if (!a) throw std::runtime_error("ride " + nn + ": Ride_S without attraction");
         attr = *a;
     }
-    if (r.addon && !sw)
-        throw std::runtime_error("ride " + nn + ": addon needs a Soaked/Wild-layout base (" + r.base.string() +
-                                 " is Vanilla: no addon_pack field)");
+    // A Vanilla base with an addon is converted to the Soaked/Wild layout (below).
+    const bool convert = r.addon && !sw;
 
     std::map<std::string, std::string> renamed{{trr->name, nn + ":trr"}};
     if (auto s = v.symref(attr + 4)) renamed[*s] = nn + "_Name:txt";
@@ -62,7 +61,7 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
         std::uint32_t addr, value;
     };
     std::vector<Patch> patches;
-    if (r.addon) patches.push_back({attr + 0x38, std::uint32_t(*r.addon)});
+    if (r.addon && sw) patches.push_back({attr + 0x38, std::uint32_t(*r.addon)});
     if (r.cost) patches.push_back({attr + 0x10, std::uint32_t(*r.cost)});
 
     CloneHooks h;
@@ -76,6 +75,68 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
             if (p.addr >= start && p.addr + 4 <= start + data.size())
                 for (int k = 0; k < 4; ++k) data[p.addr - start + std::uint32_t(k)] = std::uint8_t(p.value >> (8 * k));
     };
+    if (convert) {
+        // Vanilla TrackedRide_V = Attraction_V (56 B) + Ride_V (24 B) + Common (300 B)
+        // -> Soaked/Wild: the trr points at a new Common whose first word is
+        // 0xFFFFFFFF, followed by the 112-byte extension (MineRide's, docs §15.5):
+        // e0 Ride_S*, e1 section count, e7/e8 group definitions (none),
+        // e15/e16 track-path count / char*[]. Ride_S = Ride_V (attractivity -1)
+        // + {Attraction_S*, attractivity, station limits 0/0, 3, 3, -2, -2, -2};
+        // Attraction_S = Attraction_V (type | 0x200) + {addon_pack, 0}.
+        // The old structs stay in their block, unreferenced.
+        const std::uint32_t c = b + 80;
+        const std::uint32_t sections = v.u32(c), attractivity = v.u32(b + 56);
+        const std::string path = v.ptr(c + 52 * 4) ? v.cstr(*v.ptr(c + 52 * 4)) : std::string();
+        if (path.empty()) throw std::runtime_error("ride " + nn + ": Vanilla trr without a track path");
+        const std::uint32_t ext[28] = {0, sections, 0, 0, 0, 0, 0x3A83126F, 0, 0, 0, 0, 0, 0xFFFFFFFF, 0x3F800000,
+                                       0x3F800000, 1, 0, 0xBF800000, 0xBF800000, 0, 0xFFFFFFFF, 0, 0, 0xBF800000,
+                                       0, 0, 0x40800000, 0};
+        auto le = [](Bytes& d, std::size_t o, std::uint32_t x) {
+            for (int k = 0; k < 4; ++k) d[o + std::size_t(k)] = std::uint8_t(x >> (8 * k));
+        };
+        std::optional<Loc> new_common;
+        h.remap_data = [&](std::uint32_t a) -> std::optional<Loc> {
+            if (a == b) return new_common;
+            return std::nullopt;
+        };
+        // remap_data is read while the symbols are added, before extend: the new
+        // Common block is reserved first (h.reserve) and filled in extend.
+        h.extend = [&](CloneContext& ctx) {
+            const Loc at = ctx.locate(b);
+            const OvlSide side = at.block.side;
+            const std::uint32_t chunk = at.block.chunk;
+            Bytes cm = v.bytes(c, 300);
+            cm.resize(300 + 112, 0);
+            le(cm, 0, 0xFFFFFFFFu);
+            for (int i = 0; i < 28; ++i) le(cm, 300 + 4 * std::size_t(i), ext[i]);
+            Bytes rs = v.bytes(b + 56, 24);
+            rs.resize(60, 0);
+            le(rs, 0, 0xFFFFFFFFu);
+            const std::uint32_t rext[9] = {0, attractivity, 0, 0, 3, 3, 0xFFFFFFFE, 0xFFFFFFFE, 0xFFFFFFFE};
+            for (int i = 0; i < 9; ++i) le(rs, 24 + 4 * std::size_t(i), rext[i]);
+            Bytes as = v.bytes(b, 56);
+            as.resize(64, 0);
+            le(as, 0, (v.u32(b) & 0xFF) | 0x200);
+            if (r.cost) le(as, 0x10, std::uint32_t(*r.cost));
+            le(as, 0x38, std::uint32_t(*r.addon));
+            Bytes paths(4, 0);
+            const BlockRef RB = ctx.b.add_block(side, chunk, std::move(rs));
+            const BlockRef AB = ctx.b.add_block(side, chunk, std::move(as));
+            const BlockRef PB = ctx.b.add_block(side, chunk, std::move(paths));
+            ctx.b.block(new_common->block) = std::move(cm);
+            ctx.copy_fields(c, 300, *new_common);
+            ctx.copy_fields(b + 56, 24, Loc{RB, 0});
+            ctx.copy_fields(b, 56, Loc{AB, 0});
+            ctx.b.set_pointer(Loc{new_common->block, 300}, Loc{RB, 0});
+            ctx.b.set_pointer(Loc{new_common->block, 300 + 16 * 4}, Loc{PB, 0});
+            ctx.b.set_string_pointer(Loc{PB, 0}, path);
+            ctx.b.set_pointer(Loc{RB, 24}, Loc{AB, 0});
+        };
+        h.reserve = [&](OvlBuilder& bb, std::function<Loc(std::uint32_t)> locate) {
+            const Loc at = locate(b);
+            new_common = Loc{bb.add_block(at.block.side, at.block.chunk, Bytes(412, 0)), 0};
+        };
+    }
     OvlBuilder ob = clone_pair(im, h);
     add_texts(ob, {{nn + "_Name", utf16(r.title)}, {nn + "_Description", utf16(r.description.empty() ? r.title : r.description)}});
 
