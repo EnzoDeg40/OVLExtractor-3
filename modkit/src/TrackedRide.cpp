@@ -89,12 +89,15 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
     if (r.addon && sw) patches.push_back({attr + 0x38, std::uint32_t(*r.addon)});
     if (r.cost) patches.push_back({attr + 0x10, std::uint32_t(*r.cost)});
 
+    // The track set's piece symbols (tks names, bare section names) renamed like the [[trackset]] did.
+    const std::vector<std::string> pieces =
+        r.track_pieces.empty() ? std::vector<std::string>{} : trackset_pieces(game_assets, r.base.parent_path().parent_path() / r.track_from);
     CloneHooks h;
     h.rename = [&](const std::string& s) {
         auto it = renamed.find(s);
         if (it != renamed.end()) return it->second;
         auto st = strings.find(s);
-        return st == strings.end() ? s : st->second;
+        return st == strings.end() ? rename_piece_symbol(s, pieces, r.track_pieces) : st->second;
     };
     h.rename_reference = [](const std::string& s) { return s; };
     h.patch_block = [&](std::uint32_t start, Bytes& data) {
@@ -147,7 +150,11 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
             le(as, 0, (v.u32(b) & 0xFF) | 0x200);
             if (r.cost) le(as, 0x10, std::uint32_t(*r.cost));
             le(as, 0x38, std::uint32_t(*r.addon));
-            Bytes paths(4, 0);
+            // With a renamed track set, the base set stays as a second track path: pieces placed before
+            // (saved as "<Piece>:tks" of this ride) still resolve, through it.
+            const bool keep_base = !r.track.empty() && !r.track_pieces.empty();
+            le(cm, 300 + 15 * 4, keep_base ? 2 : 1);
+            Bytes paths(keep_base ? 8 : 4, 0);
             const BlockRef RB = ctx.b.add_block(side, chunk, std::move(rs));
             const BlockRef AB = ctx.b.add_block(side, chunk, std::move(as));
             const BlockRef PB = ctx.b.add_block(side, chunk, std::move(paths));
@@ -158,6 +165,7 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
             ctx.b.set_pointer(Loc{new_common->block, 300}, Loc{RB, 0});
             ctx.b.set_pointer(Loc{new_common->block, 300 + 16 * 4}, Loc{PB, 0});
             ctx.b.set_string_pointer(Loc{PB, 0}, h.rename(path));
+            if (keep_base) ctx.b.set_string_pointer(Loc{PB, 4}, path);
             ctx.b.set_pointer(Loc{RB, 24}, Loc{AB, 0});
         };
         h.reserve = [&](OvlBuilder& bb, std::function<Loc(std::uint32_t)> locate) {

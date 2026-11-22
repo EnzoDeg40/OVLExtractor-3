@@ -369,8 +369,46 @@ namespace rct3mod {
 // "<Base>" rewritten (the pairs find each other by those paths), and the
 // listed ftx of the set repainted (not recolourable any more). A ride uses it
 // with [[ride]] track = "<name>".
+std::vector<std::string> trackset_pieces(const fs::path& game_assets, const fs::path& base) {
+    const std::string stem = base.filename().string();
+    const fs::path d = game_assets / base;
+    std::array<OvlImage, 2> im{read_image_file(d / (stem + ".common.ovl")), read_image_file(d / (stem + ".unique.ovl"))};
+    PairView v(im[0], im[1]);
+    std::vector<std::string> out;
+    for (auto& o : v.objects())
+        if (o.tag == "tks") out.push_back(base_name(o.name));
+    if (out.empty()) throw std::runtime_error("track set " + base.string() + ": no tks");
+    return out;
+}
+
+// Piece symbols, case-insensitively: <P> (bare names), <P>:tks / :sid / :svd, <P>_HI / _ME / _LO (:shs),
+// <P>l_spline:spl / <P>r_spline:spl. The text keys (SceneryItem_<P>:txt), textures and file names stay.
+std::string rename_piece_symbol(const std::string& s, const std::vector<std::string>& piece_names, const std::string& prefix) {
+    if (prefix.empty()) return s;
+    static const char* const suffixes[] = {"", ":tks", ":sid", ":svd", "_hi", "_me", "_lo", "_hi:shs", "_me:shs",
+                                           "_lo:shs", "l_spline:spl", "r_spline:spl"};
+    const std::string ls = lower(s);
+    for (auto& p : piece_names) {
+        const std::string lp = lower(p);
+        if (ls.compare(0, lp.size(), lp) != 0) continue;
+        for (auto* x : suffixes)
+            if (ls.substr(lp.size()) == x) {
+                if (p.size() <= prefix.size()) throw std::runtime_error("piece " + p + " is not longer than the prefix " + prefix);
+                return prefix + s.substr(prefix.size());
+            }
+    }
+    return s;
+}
+
 fs::path build_trackset(const TrackSet& ts, const fs::path& game_assets, const fs::path& out_assets) {
     check_name(ts.name, "track set name");
+    const std::vector<std::string> pieces = ts.pieces.empty() ? std::vector<std::string>{} : trackset_pieces(game_assets, ts.base);
+    if (!pieces.empty()) {  // the overwritten names must stay distinct
+        std::set<std::string> seen;
+        for (auto& p : pieces)
+            if (!seen.insert(lower(rename_piece_symbol(p, pieces, ts.pieces))).second)
+                throw std::runtime_error("track set " + ts.name + ": two pieces become " + rename_piece_symbol(p, pieces, ts.pieces));
+    }
     const fs::path src = game_assets / ts.base;
     const std::string base = src.filename().string();
     if (!fs::is_directory(src)) throw std::runtime_error("track set: no folder " + ts.base.string());
@@ -403,7 +441,7 @@ fs::path build_trackset(const TrackSet& ts, const fs::path& game_assets, const f
             painted.insert(it->first);
         }
         CloneHooks h;
-        h.rename = [&](const std::string& s) { return replace_all(s, base, ts.name); };
+        h.rename = [&](const std::string& s) { return rename_piece_symbol(replace_all(s, base, ts.name), pieces, ts.pieces); };
         h.rename_reference = [&](const std::string& s) { return replace_all(s, base, ts.name); };
         h.patch_block = [&](std::uint32_t start, Bytes& data) {
             for (auto& p : patches)

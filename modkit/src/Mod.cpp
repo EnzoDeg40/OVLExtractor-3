@@ -193,6 +193,7 @@ Mod load_mod(const fs::path& dir) {
             TrackSet ts;
             ts.name = req_str(*t, "name", where);
             ts.base = req_str(*t, "base", where);
+            ts.pieces = opt_str(*t, "pieces");
             if (auto* tx = (*t)["textures"].as_table())
                 for (auto& [k, val] : *tx)
                     if (auto s = val.value<std::string>()) ts.textures[std::string(k.str())] = resolve(dir, *s);
@@ -291,7 +292,14 @@ std::vector<fs::path> build_mod(const Mod& m, const fs::path& game_assets, const
     for (auto& s : m.scenery) build_scenery_item(s, game_assets, out_assets);
     for (auto& t : m.trains) build_train(t, game_assets, out_assets);
     for (auto& ts : m.tracksets) build_trackset(ts, game_assets, out_assets);
-    for (auto& r : m.rides) build_tracked_ride(r, game_assets, out_assets);
+    for (auto r : m.rides) {
+        for (auto& ts : m.tracksets)
+            if (!r.track.empty() && ts.name == r.track) {
+                r.track_from = ts.base.filename().string();
+                r.track_pieces = ts.pieces;
+            }
+        build_tracked_ride(r, game_assets, out_assets);
+    }
     for (auto& d : m.designs) build_design(d, game_assets, out_assets);
     if (m.pack) {
         build_content_pack(*m.pack, out_assets);

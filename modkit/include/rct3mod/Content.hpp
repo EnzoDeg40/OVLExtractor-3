@@ -65,6 +65,8 @@ struct TrackedRide {
     std::optional<int> cost;
     std::vector<std::string> trains; // replace the base's train list (rit names), at most as many
     std::string        track;        // use the track set tracks/coasters/<track> ([[trackset]]) instead of the base's
+    std::string        track_from;   // (set by build_mod) the base track set's folder name, e.g. "Track21"
+    std::string        track_pieces; // (set by build_mod) the [[trackset]]'s piece prefix: tks names renamed alike
 };
 
 // A train (Cars/CoasterCars/<base>): the base pair under a new name, the car
@@ -114,7 +116,15 @@ struct TrackSet {
     std::string                     name;      // new folder / file stem
     fs::path                        base;      // e.g. tracks/coasters/Track21 (relative to Assets)
     std::map<std::string, fs::path> textures;  // ftx name -> picture
+    // Piece prefix: every piece's symbols (Straight:tks / :sid / :svd, Straight_HI:shs, Straightl_spline:spl…)
+    // get their first letters overwritten by it (same length: "MC" -> MCraight:tks), so they differ from the
+    // base set's. Empty: names kept.
+    std::string                     pieces;
 };
+// The renamer of a track set's piece symbols (see TrackSet::pieces): `piece_names` are the base set's tks
+// names (without ":tks"); returns s unchanged when it is not a piece symbol.
+std::string rename_piece_symbol(const std::string& s, const std::vector<std::string>& piece_names, const std::string& prefix);
+std::vector<std::string> trackset_pieces(const fs::path& game_assets, const fs::path& base);
 fs::path build_trackset(const TrackSet& ts, const fs::path& game_assets, const fs::path& out_assets);
 fs::path build_design(const Design& d, const fs::path& game_assets, const fs::path& out_assets);
 fs::path build_train(const TrainCar& t, const fs::path& game_assets, const fs::path& out_assets);
