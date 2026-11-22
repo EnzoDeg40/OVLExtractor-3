@@ -64,4 +64,7 @@ inline std::string game_path(const fs::path& rel_common) {
     return s;
 }
 
+// DXT3 bytes of an upright image, stored bottom-up as the game's pages (PackArt.cpp).
+ovl::Bytes encode_dxt3_bytes(const ovl::img::Image& upright);
+
 }  // namespace rct3mod

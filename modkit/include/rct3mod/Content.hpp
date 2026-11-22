@@ -67,6 +67,9 @@ struct TrackedRide {
 struct ContentPack {
     int         index = -1;  // 0 Soaked!, 1 Wild!, 2+ new packs (AOP patch)
     std::string title;
+    // Optional art, written to GUI/ContentPack<index>/Logo and /Badges (any
+    // TGA/PNG/JPEG/BMP, resized): launch logo 512², list badge 32², menu badge 100².
+    fs::path    logo, badge, menu_badge;
 };
 
 // Each returns the folder it wrote (relative to out_assets). preview, when
@@ -76,5 +79,6 @@ fs::path build_path_type(const PathType& p, const fs::path& game_assets, const f
 fs::path build_scenery_item(const SceneryItem& s, const fs::path& game_assets, const fs::path& out_assets);
 fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, const fs::path& out_assets);
 fs::path build_content_pack(const ContentPack& p, const fs::path& out_assets);
+void     build_pack_art(const ContentPack& p, const fs::path& game_assets, const fs::path& out_assets);
 
 }  // namespace rct3mod

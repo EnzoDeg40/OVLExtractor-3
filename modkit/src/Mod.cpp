@@ -157,6 +157,9 @@ Mod load_mod(const fs::path& dir) {
         ContentPack p;
         p.index = int((*t)["index"].value<std::int64_t>().value_or(-1));
         p.title = opt_str(*t, "title", m.name);
+        p.logo = resolve(dir, opt_str(*t, "logo"));
+        p.badge = resolve(dir, opt_str(*t, "badge"));
+        p.menu_badge = resolve(dir, opt_str(*t, "menu_badge"));
         if (p.index < 2) bad("[pack]", "index must be 2 or more (0 and 1 are Soaked! and Wild!)");
         m.pack = p;
     }
@@ -228,7 +231,10 @@ std::vector<fs::path> build_mod(const Mod& m, const fs::path& game_assets, const
     for (auto& p : m.paths) build_path_type(p, game_assets, out_assets, preview);
     for (auto& s : m.scenery) build_scenery_item(s, game_assets, out_assets);
     for (auto& r : m.rides) build_tracked_ride(r, game_assets, out_assets);
-    if (m.pack) build_content_pack(*m.pack, out_assets);
+    if (m.pack) {
+        build_content_pack(*m.pack, out_assets);
+        build_pack_art(*m.pack, game_assets, out_assets);
+    }
     return files_under(out_assets);
 }
 

@@ -72,7 +72,10 @@ addon = 3                    # addon_pack: needs a Soaked/Wild-layout base
 
 [pack]                       # an add-on pack marker (ContentPacks/)
 index = 2                    # 0 Soaked!, 1 Wild!; 2 needs the AOP patch
-title = "Minecraft"          # decompile/mac/aop/rct3_aop.dylib
+title = "Minecraft"          # patch: github EnzoDeg40/rct3-minecraft (patch/)
+logo = "logo.png"            # launch logo AOPLogo_<n>:tex (512²)
+badge = "badge.png"          # list badge ObjectSelectionWindow_AOPBadge_<n>:gsi (32²)
+menu_badge = "menu.png"      # front-screen FrontScreen_AOPBadge_<n>:gsi (100²) + AOP_Name_<n>:txt
 
 Use `ovlextract` or the extraction map (`site/`) to find bases: path types
 are the folders of `Assets/Path/`; for scenery, the `svd` / `sid` names and
@@ -84,7 +87,7 @@ their pairs are listed per item.
 |---|---|---|
 | `[[path]]` | `Path/<name>/`: the 24 pairs of the base renamed, plus `<name>Icons` | the picture on the ground pages and on the 3D pieces' sheet, `title` in the menus, the icon in the path menu — `docs/LIBOVLNG_WRITER.md` §6.1 |
 | `[[ride]]` | `tracks/<set>/<name>/<name>` | the base trr renamed, its own name / description texts, addon_pack and cost patched; track set, trains and splines stay the base's (the trr finds its track set by `../` path, so the folder sits beside the base's). Verified in game: Minecart (from MineRide) listed in Roller Coasters |
-| `[pack]` | `ContentPacks/ContentPack<NNNN>` | the pack's `Name` text; index 2 is read only with the AOP patch (bit 2 of the add-on flags) |
+| `[pack]` | `ContentPacks/ContentPack<NNNN>`, `GUI/ContentPack<NNNN>/Logo` + `/Badges` | the pack's `Name` text; the art pairs are clones of `Path/PathIcons` with the page replaced (DXT3) and the symbols renamed. Index 2 is read only with the AOP patch, which also adds the two GUI pairs to the global GUI symbol path. Verified in game: logo after Wild!, badge beside the ride, third front-screen badge |
 | `[[scenery]]` | `<folder>/<name>` (visual) + `<folder>/Style` (item) | one item per folder; same object, new name, tint and price — §6 |
 
 ## Install rules
