@@ -181,6 +181,8 @@ Mod load_mod(const fs::path& dir) {
             c.hide = str_list(*t, "hide");
             c.bone = opt_str(*t, "bone");
             c.name_text = opt_str(*t, "name_text");
+            if (auto l = (*t)["lower"].value<double>()) c.lower = *l;
+            c.lower_bones = str_list(*t, "lower_bones");
             c.folder = opt_str(*t, "folder");
             if (c.body.empty()) bad(where, "body = [bsh names]");
             m.trains.push_back(std::move(c));

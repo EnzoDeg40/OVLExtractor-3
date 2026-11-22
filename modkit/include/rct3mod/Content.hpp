@@ -85,6 +85,10 @@ struct TrainCar {
     std::vector<std::string> hide;         // bsh emptied (wheels, bars…)
     std::string              bone;         // skeleton bone the mesh follows (by name; root if absent)
     std::string              name_text;    // base display-name text (renamed to <name>CarName)
+    // Bones moved down by `lower` m in every body bsh (both bind matrices): with a body mesh sitting lower
+    // than the base's, the seats (peep01…), bars and ride camera follow it.
+    double                   lower = 0;
+    std::vector<std::string> lower_bones;
     fs::path                 folder;       // default: <base folder's parent>/<name>
 };
 

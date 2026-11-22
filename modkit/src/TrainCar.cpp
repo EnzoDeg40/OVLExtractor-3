@@ -236,6 +236,26 @@ fs::path build_train(const TrainCar& t, const fs::path& game_assets, const fs::p
         const std::uint32_t n_dead = std::uint32_t(ms.size() - 1);
         header(a, nbody + 3 * n_dead, nbody + 3 * n_dead, true);
     }
+    // Seats, bars, ride camera: bone translations (D3DMATRIX _42, +52) lowered in both bind matrices
+    // (+0x34 parent-relative, +0x38 model space; the skeletons are flat, every bone under the root).
+    if (t.lower != 0)
+        for (auto& name : t.body) {
+            const auto* o = v.find(name + ":bsh");
+            if (!o) continue;
+            const std::uint32_t a = o->data, n = v.u32(a + 0x2C);
+            const auto bp = v.ptr(a + 0x30);
+            for (std::uint32_t i = 0; bp && i < n && i < 256; ++i) {
+                const auto np = v.ptr(*bp + 8 * i);
+                if (!np || std::find(t.lower_bones.begin(), t.lower_bones.end(), v.cstr(*np)) == t.lower_bones.end()) continue;
+                for (std::uint32_t off : {0x34u, 0x38u})
+                    if (auto mp = v.ptr(a + off)) {
+                        const std::uint32_t at = *mp + 64 * i + 52;
+                        Bytes f(4, 0);
+                        lef(f, 0, float(v.f32(at) - t.lower));
+                        patches.push_back({at, f});
+                    }
+            }
+        }
     for (auto& name : t.hide) {
         auto [a, ms] = meshes_of(name);
         for (auto m : ms) edits.push_back({m, false, bone_of(a)});
