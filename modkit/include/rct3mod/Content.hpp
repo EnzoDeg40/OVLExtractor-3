@@ -9,8 +9,10 @@
 
 #include <array>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace rct3mod {
 
@@ -61,6 +63,27 @@ struct TrackedRide {
     std::string        icon;         // a gsi symbol name for the menu icon (default: the base's)
     std::optional<int> addon;        // addon_pack: 1 Soaked!, 2 Wild!, 3+ needs the AOP patch
     std::optional<int> cost;
+    std::vector<std::string> trains; // replace the base's train list (rit names), at most as many
+    std::string        track;        // use the track set tracks/coasters/<track> ([[trackset]]) instead of the base's
+};
+
+// A train (Cars/CoasterCars/<base>): the base pair under a new name, the car
+// body replaced by an OBJ mesh (metres, car frame: Z forward, Y up; vt from the
+// top of the picture) skinned to one bone, the body texture by a picture.
+struct TrainCar {
+    std::string              name;
+    std::string              title;        // display name (text <name>CarName), optional
+    fs::path                 base;         // train pair (.common.ovl), relative to Assets
+    std::string              rit;          // base rit name (default: the pair's stem)
+    fs::path                 mesh;         // OBJ
+    fs::path                 texture;      // picture, resized to the base ftx
+    std::string              ftx;          // base ftx whose pixels become the texture
+    std::vector<std::string> ftx_aliases;  // other ftx names the body used (shared textures) -> ours
+    std::vector<std::string> body;         // bsh whose last sub-mesh gets the mesh
+    std::vector<std::string> hide;         // bsh emptied (wheels, bars…)
+    std::string              bone;         // skeleton bone the mesh follows (by name; root if absent)
+    std::string              name_text;    // base display-name text (renamed to <name>CarName)
+    fs::path                 folder;       // default: <base folder's parent>/<name>
 };
 
 // An add-on pack marker: ContentPacks/ContentPack<index>, its Name text.
@@ -78,6 +101,23 @@ fs::path build_path_type(const PathType& p, const fs::path& game_assets, const f
                          const fs::path& preview = {});
 fs::path build_scenery_item(const SceneryItem& s, const fs::path& game_assets, const fs::path& out_assets);
 fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, const fs::path& out_assets);
+// A coaster design copied for another ride (Coaster Designs/[<ride>]<title>.trk).
+struct Design {
+    fs::path    base;       // a .trk, relative to Assets
+    std::string from_ride;  // the ride it was made for (trr name)
+    std::string ride;       // the new ride
+    std::string title;      // file name after "[ride]"
+    std::string from_track, track;  // track set the pieces name, and the new one (same length)
+};
+// A track set copied under a new name with some of its textures repainted.
+struct TrackSet {
+    std::string                     name;      // new folder / file stem
+    fs::path                        base;      // e.g. tracks/coasters/Track21 (relative to Assets)
+    std::map<std::string, fs::path> textures;  // ftx name -> picture
+};
+fs::path build_trackset(const TrackSet& ts, const fs::path& game_assets, const fs::path& out_assets);
+fs::path build_design(const Design& d, const fs::path& game_assets, const fs::path& out_assets);
+fs::path build_train(const TrainCar& t, const fs::path& game_assets, const fs::path& out_assets);
 fs::path build_content_pack(const ContentPack& p, const fs::path& out_assets);
 void     build_pack_art(const ContentPack& p, const fs::path& game_assets, const fs::path& out_assets);
 

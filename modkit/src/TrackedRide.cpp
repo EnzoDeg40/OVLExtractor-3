@@ -57,17 +57,44 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
     if (!r.icon.empty())
         if (auto s = v.symref(attr + 12)) renamed[*s] = r.icon + ":gsi";
 
+    // Train list (Common slots 2 / 3: count, char*[]): the first trains.size()
+    // names are replaced, the count cut to that.
+    const std::uint32_t common = sw ? b : b + 80;
+    std::map<std::string, std::string> strings;
+    if (!r.track.empty()) {
+        // track path(s): "../Track21/Track21" -> "../<track>/<track>"
+        std::vector<std::string> paths;
+        if (sw) {
+            const std::uint32_t n = v.u32(b + 300 + 15 * 4);
+            if (auto arr = v.ptr(b + 300 + 16 * 4))
+                for (std::uint32_t i = 0; i < n; ++i) paths.push_back(v.cstr(*v.ptr(*arr + 4 * i)));
+        } else if (auto p = v.ptr(common + 52 * 4)) paths.push_back(v.cstr(*p));
+        for (auto& p : paths) strings[p] = "../" + r.track + "/" + r.track;
+    }
+    if (!r.trains.empty()) {
+        const std::uint32_t n = v.u32(common + 8);
+        const auto arr = v.ptr(common + 12);
+        if (!arr || r.trains.size() > n)
+            throw std::runtime_error("ride " + nn + ": the base has " + std::to_string(n) + " trains, at most that many in trains = [...]");
+        for (std::size_t i = 0; i < r.trains.size(); ++i) {
+            const std::string old = v.cstr(*v.ptr(*arr + 4 * std::uint32_t(i)));
+            if (old != r.trains[i]) strings[old] = r.trains[i];
+        }
+    }
     struct Patch {
         std::uint32_t addr, value;
     };
     std::vector<Patch> patches;
+    if (!r.trains.empty()) patches.push_back({common + 8, std::uint32_t(r.trains.size())});
     if (r.addon && sw) patches.push_back({attr + 0x38, std::uint32_t(*r.addon)});
     if (r.cost) patches.push_back({attr + 0x10, std::uint32_t(*r.cost)});
 
     CloneHooks h;
     h.rename = [&](const std::string& s) {
         auto it = renamed.find(s);
-        return it == renamed.end() ? s : it->second;
+        if (it != renamed.end()) return it->second;
+        auto st = strings.find(s);
+        return st == strings.end() ? s : st->second;
     };
     h.rename_reference = [](const std::string& s) { return s; };
     h.patch_block = [&](std::uint32_t start, Bytes& data) {
@@ -108,6 +135,7 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
             Bytes cm = v.bytes(c, 300);
             cm.resize(300 + 112, 0);
             le(cm, 0, 0xFFFFFFFFu);
+            if (!r.trains.empty()) le(cm, 8, std::uint32_t(r.trains.size()));
             for (int i = 0; i < 28; ++i) le(cm, 300 + 4 * std::size_t(i), ext[i]);
             Bytes rs = v.bytes(b + 56, 24);
             rs.resize(60, 0);
@@ -129,7 +157,7 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
             ctx.copy_fields(b, 56, Loc{AB, 0});
             ctx.b.set_pointer(Loc{new_common->block, 300}, Loc{RB, 0});
             ctx.b.set_pointer(Loc{new_common->block, 300 + 16 * 4}, Loc{PB, 0});
-            ctx.b.set_string_pointer(Loc{PB, 0}, path);
+            ctx.b.set_string_pointer(Loc{PB, 0}, h.rename(path));
             ctx.b.set_pointer(Loc{RB, 24}, Loc{AB, 0});
         };
         h.reserve = [&](OvlBuilder& bb, std::function<Loc(std::uint32_t)> locate) {

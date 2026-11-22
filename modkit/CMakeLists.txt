@@ -17,6 +17,7 @@ add_library(rct3modkit STATIC
     src/SceneryItem.cpp
     src/TrackedRide.cpp
     src/PackArt.cpp
+    src/TrainCar.cpp
 )
 target_include_directories(rct3modkit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(rct3modkit PUBLIC ovlcore PRIVATE tomlplusplus::tomlplusplus)

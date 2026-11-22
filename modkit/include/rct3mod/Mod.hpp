@@ -38,6 +38,9 @@ struct Mod {
     std::vector<PathType>    paths;
     std::vector<SceneryItem> scenery;
     std::vector<TrackedRide> rides;
+    std::vector<TrainCar>    trains;
+    std::vector<Design>      designs;
+    std::vector<TrackSet>    tracksets;
     std::optional<ContentPack> pack;  // [pack] index / title
 };
 

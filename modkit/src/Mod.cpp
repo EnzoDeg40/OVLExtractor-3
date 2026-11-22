@@ -43,6 +43,14 @@ std::optional<Crop> opt_crop(const toml::table& t, const char* key, const std::s
     return c;
 }
 
+std::vector<std::string> str_list(const toml::table& t, const char* key) {
+    std::vector<std::string> out;
+    if (auto* a = t[key].as_array())
+        for (auto& e : *a)
+            if (auto s = e.value<std::string>()) out.push_back(*s);
+    return out;
+}
+
 fs::path resolve(const fs::path& dir, const std::string& f) {
     if (f.empty()) return {};
     fs::path p = fs::path(f).is_absolute() ? fs::path(f) : dir / f;
@@ -151,7 +159,58 @@ Mod load_mod(const fs::path& dir) {
             r.icon = opt_str(*t, "icon");
             if (auto c = (*t)["addon"].value<std::int64_t>()) r.addon = int(*c);
             if (auto c = (*t)["cost"].value<std::int64_t>()) r.cost = int(*c);
+            r.trains = str_list(*t, "trains");
+            r.track = opt_str(*t, "track");
             m.rides.push_back(std::move(r));
+        }
+    if (auto* a = root["train"].as_array())
+        for (std::size_t i = 0; i < a->size(); ++i) {
+            auto* t = (*a)[i].as_table();
+            const std::string where = "[[train]] #" + std::to_string(i + 1);
+            if (!t) bad(where, "not a table");
+            TrainCar c;
+            c.name = req_str(*t, "name", where);
+            c.title = opt_str(*t, "title");
+            c.base = req_str(*t, "base", where);
+            c.rit = opt_str(*t, "rit");
+            c.mesh = resolve(dir, req_str(*t, "mesh", where));
+            c.texture = resolve(dir, req_str(*t, "texture", where));
+            c.ftx = req_str(*t, "ftx", where);
+            c.ftx_aliases = str_list(*t, "ftx_aliases");
+            c.body = str_list(*t, "body");
+            c.hide = str_list(*t, "hide");
+            c.bone = opt_str(*t, "bone");
+            c.name_text = opt_str(*t, "name_text");
+            c.folder = opt_str(*t, "folder");
+            if (c.body.empty()) bad(where, "body = [bsh names]");
+            m.trains.push_back(std::move(c));
+        }
+    if (auto* a = root["trackset"].as_array())
+        for (std::size_t i = 0; i < a->size(); ++i) {
+            auto* t = (*a)[i].as_table();
+            const std::string where = "[[trackset]] #" + std::to_string(i + 1);
+            if (!t) bad(where, "not a table");
+            TrackSet ts;
+            ts.name = req_str(*t, "name", where);
+            ts.base = req_str(*t, "base", where);
+            if (auto* tx = (*t)["textures"].as_table())
+                for (auto& [k, val] : *tx)
+                    if (auto s = val.value<std::string>()) ts.textures[std::string(k.str())] = resolve(dir, *s);
+            m.tracksets.push_back(std::move(ts));
+        }
+    if (auto* a = root["design"].as_array())
+        for (std::size_t i = 0; i < a->size(); ++i) {
+            auto* t = (*a)[i].as_table();
+            const std::string where = "[[design]] #" + std::to_string(i + 1);
+            if (!t) bad(where, "not a table");
+            Design d;
+            d.base = req_str(*t, "base", where);
+            d.from_ride = req_str(*t, "from_ride", where);
+            d.ride = req_str(*t, "ride", where);
+            d.title = req_str(*t, "title", where);
+            d.from_track = opt_str(*t, "from_track");
+            d.track = opt_str(*t, "track");
+            m.designs.push_back(std::move(d));
         }
     if (auto* t = root["pack"].as_table()) {
         ContentPack p;
@@ -163,7 +222,7 @@ Mod load_mod(const fs::path& dir) {
         if (p.index < 2) bad("[pack]", "index must be 2 or more (0 and 1 are Soaked! and Wild!)");
         m.pack = p;
     }
-    if (m.paths.empty() && m.scenery.empty() && m.rides.empty() && !m.pack)
+    if (m.paths.empty() && m.scenery.empty() && m.rides.empty() && m.trains.empty() && m.designs.empty() && m.tracksets.empty() && !m.pack)
         bad("", "no [[path]], [[scenery]], [[ride]] or [pack]");
 
     // Names must not collide inside the mod (one Style pair per folder).
@@ -230,7 +289,10 @@ std::vector<fs::path> build_mod(const Mod& m, const fs::path& game_assets, const
     if (!preview.empty()) fs::create_directories(preview);
     for (auto& p : m.paths) build_path_type(p, game_assets, out_assets, preview);
     for (auto& s : m.scenery) build_scenery_item(s, game_assets, out_assets);
+    for (auto& t : m.trains) build_train(t, game_assets, out_assets);
+    for (auto& ts : m.tracksets) build_trackset(ts, game_assets, out_assets);
     for (auto& r : m.rides) build_tracked_ride(r, game_assets, out_assets);
+    for (auto& d : m.designs) build_design(d, game_assets, out_assets);
     if (m.pack) {
         build_content_pack(*m.pack, out_assets);
         build_pack_art(*m.pack, game_assets, out_assets);
