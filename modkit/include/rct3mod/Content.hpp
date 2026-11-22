@@ -48,10 +48,33 @@ struct SceneryItem {
     std::optional<int>                  cost;
 };
 
+// A tracked ride (trr pair under tracks/): the base's under a new name, in a
+// sibling folder of the base (the trr finds its track set by "../" path).
+// Track set, trains and splines stay the base's.
+struct TrackedRide {
+    std::string        name;         // symbol / file name
+    std::string        title;        // shown in the game
+    std::string        description;  // default: title
+    fs::path           base;         // the base trr pair (.common.ovl), relative to Assets
+    std::string        trr;          // its trr symbol, without ":trr" (default: the pair's only one)
+    fs::path           folder;       // default: <base's parent folder>/<name>
+    std::string        icon;         // a gsi symbol name for the menu icon (default: the base's)
+    std::optional<int> addon;        // addon_pack: 1 Soaked!, 2 Wild!, 3+ needs the AOP patch
+    std::optional<int> cost;
+};
+
+// An add-on pack marker: ContentPacks/ContentPack<index>, its Name text.
+struct ContentPack {
+    int         index = -1;  // 0 Soaked!, 1 Wild!, 2+ new packs (AOP patch)
+    std::string title;
+};
+
 // Each returns the folder it wrote (relative to out_assets). preview, when
 // set, receives TGA copies of the textures it made.
 fs::path build_path_type(const PathType& p, const fs::path& game_assets, const fs::path& out_assets,
                          const fs::path& preview = {});
 fs::path build_scenery_item(const SceneryItem& s, const fs::path& game_assets, const fs::path& out_assets);
+fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, const fs::path& out_assets);
+fs::path build_content_pack(const ContentPack& p, const fs::path& out_assets);
 
 }  // namespace rct3mod

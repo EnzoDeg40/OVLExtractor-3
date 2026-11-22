@@ -60,6 +60,20 @@ tint = [220, 30, 30]         # recolour the item's textures (optional)
 cost = 40                    # price (optional)
 ```
 
+[[ride]]                     # a tracked ride (repeat for more)
+name = "Minecart"
+title = "Minecart"
+description = "Des wagonnets de mine…"   # default: title
+base = "tracks/coasters/MineRide/MineRide.common.ovl"  # game trr pair
+addon = 3                    # addon_pack: needs a Soaked/Wild-layout base
+# folder = "tracks/coasters/Minecart"    # default: beside the base
+# icon = "MineRideIcon"      # gsi symbol, default: the base's
+# cost = 2000
+
+[pack]                       # an add-on pack marker (ContentPacks/)
+index = 2                    # 0 Soaked!, 1 Wild!; 2 needs the AOP patch
+title = "Minecraft"          # decompile/mac/aop/rct3_aop.dylib
+
 Use `ovlextract` or the extraction map (`site/`) to find bases: path types
 are the folders of `Assets/Path/`; for scenery, the `svd` / `sid` names and
 their pairs are listed per item.
@@ -69,6 +83,8 @@ their pairs are listed per item.
 | Table | Writes | Details |
 |---|---|---|
 | `[[path]]` | `Path/<name>/`: the 24 pairs of the base renamed, plus `<name>Icons` | the picture on the ground pages and on the 3D pieces' sheet, `title` in the menus, the icon in the path menu — `docs/LIBOVLNG_WRITER.md` §6.1 |
+| `[[ride]]` | `tracks/<set>/<name>/<name>` | the base trr renamed, its own name / description texts, addon_pack and cost patched; track set, trains and splines stay the base's (the trr finds its track set by `../` path, so the folder sits beside the base's). Verified in game: Minecart (from MineRide) listed in Roller Coasters |
+| `[pack]` | `ContentPacks/ContentPack<NNNN>` | the pack's `Name` text; index 2 is read only with the AOP patch (bit 2 of the add-on flags) |
 | `[[scenery]]` | `<folder>/<name>` (visual) + `<folder>/Style` (item) | one item per folder; same object, new name, tint and price — §6 |
 
 ## Install rules

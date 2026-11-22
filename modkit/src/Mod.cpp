@@ -136,7 +136,32 @@ Mod load_mod(const fs::path& dir) {
             if (auto c = (*t)["cost"].value<std::int64_t>()) s.cost = int(*c);
             m.scenery.push_back(std::move(s));
         }
-    if (m.paths.empty() && m.scenery.empty()) bad("", "no [[path]] or [[scenery]]");
+    if (auto* a = root["ride"].as_array())
+        for (std::size_t i = 0; i < a->size(); ++i) {
+            auto* t = (*a)[i].as_table();
+            const std::string where = "[[ride]] #" + std::to_string(i + 1);
+            if (!t) bad(where, "not a table");
+            TrackedRide r;
+            r.name = req_str(*t, "name", where);
+            r.title = opt_str(*t, "title", r.name);
+            r.description = opt_str(*t, "description");
+            r.base = req_str(*t, "base", where);
+            r.trr = opt_str(*t, "trr");
+            r.folder = opt_str(*t, "folder");
+            r.icon = opt_str(*t, "icon");
+            if (auto c = (*t)["addon"].value<std::int64_t>()) r.addon = int(*c);
+            if (auto c = (*t)["cost"].value<std::int64_t>()) r.cost = int(*c);
+            m.rides.push_back(std::move(r));
+        }
+    if (auto* t = root["pack"].as_table()) {
+        ContentPack p;
+        p.index = int((*t)["index"].value<std::int64_t>().value_or(-1));
+        p.title = opt_str(*t, "title", m.name);
+        if (p.index < 2) bad("[pack]", "index must be 2 or more (0 and 1 are Soaked! and Wild!)");
+        m.pack = p;
+    }
+    if (m.paths.empty() && m.scenery.empty() && m.rides.empty() && !m.pack)
+        bad("", "no [[path]], [[scenery]], [[ride]] or [pack]");
 
     // Names must not collide inside the mod (one Style pair per folder).
     std::set<std::string> names;
@@ -147,6 +172,8 @@ Mod load_mod(const fs::path& dir) {
         if (!names.insert("scenery:" + s.name).second) bad("[[scenery]]", "two items named " + s.name);
         if (!folders.insert(s.folder).second) bad("[[scenery]]", "one item per folder: " + s.folder.generic_string());
     }
+    for (auto& r : m.rides)
+        if (!names.insert("ride:" + r.name).second) bad("[[ride]]", "two rides named " + r.name);
     return m;
 }
 
@@ -200,6 +227,8 @@ std::vector<fs::path> build_mod(const Mod& m, const fs::path& game_assets, const
     if (!preview.empty()) fs::create_directories(preview);
     for (auto& p : m.paths) build_path_type(p, game_assets, out_assets, preview);
     for (auto& s : m.scenery) build_scenery_item(s, game_assets, out_assets);
+    for (auto& r : m.rides) build_tracked_ride(r, game_assets, out_assets);
+    if (m.pack) build_content_pack(*m.pack, out_assets);
     return files_under(out_assets);
 }
 

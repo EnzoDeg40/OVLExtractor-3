@@ -26,6 +26,7 @@
 
 #include "rct3mod/Content.hpp"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -36,6 +37,8 @@ struct Mod {
     std::string              id, name, version, author;
     std::vector<PathType>    paths;
     std::vector<SceneryItem> scenery;
+    std::vector<TrackedRide> rides;
+    std::optional<ContentPack> pack;  // [pack] index / title
 };
 
 Mod load_mod(const fs::path& dir);
