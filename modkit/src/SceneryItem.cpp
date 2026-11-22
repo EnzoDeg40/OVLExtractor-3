@@ -242,43 +242,12 @@ fs::path build_scenery_item(const SceneryItem& s, const fs::path& game_assets, c
     save(b, nn);
     save(sb, "Style");
 
-    // Menu icon: Path/PathIcons cloned as <name>Icons with its page replaced by the picture (64², one gsi
-    // <name>Icon over it; the pair's other gsi renamed <name>Icons_* out of the way). PackArt.cpp does the same.
+    // Menu icon: <name>Icons, a Path/PathIcons clone holding the picture (64², one gsi <name>Icon).
     if (!s.icon.empty()) {
-        const img::Image pic = img::resize(img::read_image(s.icon), 64, 64);
-        const fs::path ip = game_assets / "Path" / "PathIcons.common.ovl";
-        std::array<OvlImage, 2> im{read_image_file(ip), read_image_file(game_assets / "Path" / "PathIcons.unique.ovl")};
-        PairView v(im[0], im[1]);
-        const PairView::Object* g = nullptr;
-        for (auto& o : v.objects())
-            if (o.tag == "gsi" && (!g || o.name < g->name)) g = &o;
-        if (!g) throw std::runtime_error("Path/PathIcons: no gsi");
-        const std::uint32_t rect = *v.ptr(g->data + 8);
-        const std::string first = g->name;
-        CloneHooks h;
-        h.rename = [&](const std::string& x) {
-            if (x == first) return nn + "Icon:gsi";
-            if (ends_with(x, ":gsi") || ends_with(x, ":tex")) return nn + "Icons_" + x;
-            return x;
-        };
-        h.patch_block = [&](std::uint32_t start, Bytes& data) {
-            if (rect < start || rect + 16 > start + data.size()) return;
-            const std::size_t o = rect - start;
-            put32(data, o, 0);
-            put32(data, o + 4, 0);
-            put32(data, o + 8, 64);
-            put32(data, o + 12, 64);
-        };
-        h.patch_extra = [&](OvlSide, std::uint32_t, std::vector<Bytes>& chunks) {
-            if (chunks.size() != 2 || chunks[0].size() != 24) return;
-            put32(chunks[0], 8, 0x13);
-            put32(chunks[0], 12, 64);
-            put32(chunks[0], 16, 64);
-            put32(chunks[0], 20, 1);
-            chunks[1] = encode_dxt3_bytes(pic);
-        };
-        OvlBuilder ib = clone_pair(im, h);
-        save(ib, nn + "Icons");
+        auto im = picture_pair(game_assets, nn + "Icon:gsi", nn + "Icons", img::resize(img::read_image(s.icon), 64, 64));
+        const auto outbase = (out_assets / s.folder / (nn + "Icons")).string();
+        write_image_file(im[0], outbase + ".common.ovl");
+        write_image_file(im[1], outbase + ".unique.ovl");
     }
     return s.folder;
 }

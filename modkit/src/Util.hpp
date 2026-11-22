@@ -8,6 +8,7 @@
 #include "ovl/OvlImage.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <optional>
 #include <stdexcept>
@@ -73,5 +74,11 @@ std::vector<ObjVertex> read_obj(const fs::path& f);
 
 // DXT3 bytes of an upright image, stored bottom-up as the game's pages (PackArt.cpp).
 ovl::Bytes encode_dxt3_bytes(const ovl::img::Image& upright);
+
+// A pair holding one picture (PackArt.cpp): Path/PathIcons cloned with its page replaced by `pic` (placed at
+// the top-left of a power-of-two page) and one gsi, `gsi` (with its ":gsi"), over it; the pair's other gsi /
+// tex renamed <junk>_* out of the way. Saved by the caller as <stem>.common/.unique.ovl.
+std::array<ovl::OvlImage, 2> picture_pair(const fs::path& game_assets, const std::string& gsi, const std::string& junk,
+                                          const ovl::img::Image& pic);
 
 }  // namespace rct3mod

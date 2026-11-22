@@ -11,6 +11,7 @@
 #include "ovl/PairView.hpp"
 #include "ovl/TextOvl.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <map>
@@ -64,6 +65,10 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
     if (auto s = v.symref(attr + 8)) renamed[*s] = nn + "_Description:txt";
     if (!r.icon.empty())
         if (auto s = v.symref(attr + 12)) renamed[*s] = r.icon + ":gsi";
+    // icon_image: our own gsi <name>Icon in <name>Icons beside the trr, which then references that pair
+    // instead of the game's RideIcons/RideIcons.
+    if (!r.icon_image.empty())
+        if (auto s = v.symref(attr + 12)) renamed[*s] = nn + "Icon:gsi";
 
     // Train list (Common slots 2 / 3: count, char*[]): the first trains.size()
     // names are replaced, the count cut to that.
@@ -109,12 +114,23 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
         if (!r.platform.empty() && lower_ascii(s) == lower_ascii(r.platform_from)) return r.platform;
         return rename_piece_symbol(s, pieces, r.track_pieces);
     };
-    h.rename_reference = [](const std::string& s) { return s; };
+    h.rename_reference = [&](const std::string& s) {
+        std::string f = s;
+        std::replace(f.begin(), f.end(), '\\', '/');
+        if (!r.icon_image.empty() && ends_with(f, "RideIcons/RideIcons")) return nn + "Icons";
+        return s;
+    };
     h.patch_block = [&](std::uint32_t start, Bytes& data) {
         for (auto& p : patches)
             if (p.addr >= start && p.addr + 4 <= start + data.size())
                 for (int k = 0; k < 4; ++k) data[p.addr - start + std::uint32_t(k)] = std::uint8_t(p.value >> (8 * k));
     };
+    // State of the conversion below, read by the clone hooks when clone_pair runs (after this block): it
+    // must outlive the block — the hooks capture by reference (a local path here came out as "" in the
+    // ride's track paths, so the game never loaded the track set: "Unresolved TrackSection").
+    std::uint32_t c = 0, sections = 0, attractivity = 0;
+    std::string path;
+    std::optional<Loc> new_common;
     if (convert) {
         // Vanilla TrackedRide_V = Attraction_V (56 B) + Ride_V (24 B) + Common (300 B)
         // -> Soaked/Wild: the trr points at a new Common whose first word is
@@ -124,24 +140,24 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
         // + {Attraction_S*, attractivity, station limits 0/0, 3, 3, -2, -2, -2};
         // Attraction_S = Attraction_V (type | 0x200) + {addon_pack, 0}.
         // The old structs stay in their block, unreferenced.
-        const std::uint32_t c = b + 80;
-        const std::uint32_t sections = v.u32(c), attractivity = v.u32(b + 56);
-        const std::string path = v.ptr(c + 52 * 4) ? v.cstr(*v.ptr(c + 52 * 4)) : std::string();
+        c = b + 80;
+        sections = v.u32(c);
+        attractivity = v.u32(b + 56);
+        path = v.ptr(c + 52 * 4) ? v.cstr(*v.ptr(c + 52 * 4)) : std::string();
         if (path.empty()) throw std::runtime_error("ride " + nn + ": Vanilla trr without a track path");
-        const std::uint32_t ext[28] = {0, sections, 0, 0, 0, 0, 0x3A83126F, 0, 0, 0, 0, 0, 0xFFFFFFFF, 0x3F800000,
+        const std::array<std::uint32_t, 28> ext = {0, sections, 0, 0, 0, 0, 0x3A83126F, 0, 0, 0, 0, 0, 0xFFFFFFFF, 0x3F800000,
                                        0x3F800000, 1, 0, 0xBF800000, 0xBF800000, 0, 0xFFFFFFFF, 0, 0, 0xBF800000,
                                        0, 0, 0x40800000, 0};
-        auto le = [](Bytes& d, std::size_t o, std::uint32_t x) {
+        static constexpr auto le = [](Bytes& d, std::size_t o, std::uint32_t x) {
             for (int k = 0; k < 4; ++k) d[o + std::size_t(k)] = std::uint8_t(x >> (8 * k));
         };
-        std::optional<Loc> new_common;
         h.remap_data = [&](std::uint32_t a) -> std::optional<Loc> {
             if (a == b) return new_common;
             return std::nullopt;
         };
         // remap_data is read while the symbols are added, before extend: the new
         // Common block is reserved first (h.reserve) and filled in extend.
-        h.extend = [&](CloneContext& ctx) {
+        h.extend = [&, ext](CloneContext& ctx) {
             const Loc at = ctx.locate(b);
             const OvlSide side = at.block.side;
             const std::uint32_t chunk = at.block.chunk;
@@ -193,6 +209,11 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
     auto out = ob.build();
     write_image_file(out[0], out_assets / folder / (nn + ".common.ovl"));
     write_image_file(out[1], out_assets / folder / (nn + ".unique.ovl"));
+    if (!r.icon_image.empty()) {
+        auto ic = picture_pair(game_assets, nn + "Icon:gsi", nn + "Icons", img::read_image(r.icon_image));
+        write_image_file(ic[0], out_assets / folder / (nn + "Icons.common.ovl"));
+        write_image_file(ic[1], out_assets / folder / (nn + "Icons.unique.ovl"));
+    }
     return folder;
 }
 

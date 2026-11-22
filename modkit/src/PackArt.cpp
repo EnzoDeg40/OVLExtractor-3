@@ -45,6 +45,42 @@ Bytes encode_dxt3_bytes(const img::Image& upright) {
     return Bytes(e.begin(), e.end());
 }
 
+std::array<OvlImage, 2> picture_pair(const fs::path& game_assets, const std::string& gsi, const std::string& junk,
+                                    const img::Image& pic) {
+    auto pow2 = [](int n) {
+        int p = 4;
+        while (p < n) p *= 2;
+        return p;
+    };
+    img::Image page = img::make(pow2(pic.w), pow2(pic.h));  // transparent
+    img::paste(page, pic, 0, 0);
+    const fs::path ip = game_assets / "Path" / "PathIcons.common.ovl";
+    std::array<OvlImage, 2> im{read_image_file(ip), read_image_file(game_assets / "Path" / "PathIcons.unique.ovl")};
+    PairView v(im[0], im[1]);
+    const PairView::Object* g = nullptr;
+    for (auto& o : v.objects())
+        if (o.tag == "gsi" && (!g || o.name < g->name)) g = &o;
+    if (!g) throw std::runtime_error("Path/PathIcons: no gsi");
+    const std::uint32_t rect = *v.ptr(g->data + 8);
+    const std::string first = g->name;
+    CloneHooks h;
+    h.rename = [&](const std::string& x) {
+        if (x == first) return gsi;
+        if (ends_with(x, ":gsi") || ends_with(x, ":tex")) return junk + "_" + x;
+        return x;
+    };
+    h.patch_block = [&](std::uint32_t start, Bytes& data) {
+        if (rect < start || rect + 16 > start + data.size()) return;
+        const std::size_t o = rect - start;  // l, t, r, b (r, b exclusive)
+        put32(data, o, 0);
+        put32(data, o + 4, 0);
+        put32(data, o + 8, std::uint32_t(pic.w));
+        put32(data, o + 12, std::uint32_t(pic.h));
+    };
+    h.patch_extra = [&](OvlSide, std::uint32_t, std::vector<Bytes>& chunks) { set_page(chunks, page); };
+    return clone_pair(im, h).build();
+}
+
 void build_pack_art(const ContentPack& p, const fs::path& game_assets, const fs::path& out_assets) {
     if (p.logo.empty() && p.badge.empty() && p.menu_badge.empty()) return;
     char d[32];

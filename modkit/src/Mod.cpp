@@ -162,6 +162,8 @@ Mod load_mod(const fs::path& dir) {
             r.trr = opt_str(*t, "trr");
             r.folder = opt_str(*t, "folder");
             r.icon = opt_str(*t, "icon");
+            r.icon_image = resolve(dir, opt_str(*t, "icon_image"));
+            if (!r.icon.empty() && !r.icon_image.empty()) bad(where, "icon (a gsi name) or icon_image (a picture), not both");
             if (auto c = (*t)["addon"].value<std::int64_t>()) r.addon = int(*c);
             if (auto c = (*t)["cost"].value<std::int64_t>()) r.cost = int(*c);
             r.trains = str_list(*t, "trains");

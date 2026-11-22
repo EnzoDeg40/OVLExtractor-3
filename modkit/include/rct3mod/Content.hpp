@@ -69,6 +69,7 @@ struct TrackedRide {
     std::string        trr;          // its trr symbol, without ":trr" (default: the pair's only one)
     fs::path           folder;       // default: <base's parent folder>/<name>
     std::string        icon;         // a gsi symbol name for the menu icon (default: the base's)
+    fs::path           icon_image;   // or a picture (79×63 like RideIcons, transparent): <name>Icons beside the trr
     std::optional<int> addon;        // addon_pack: 1 Soaked!, 2 Wild!, 3+ needs the AOP patch
     std::optional<int> cost;
     std::vector<std::string> trains; // replace the base's train list (rit names), at most as many
