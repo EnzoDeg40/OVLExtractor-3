@@ -142,6 +142,11 @@ Mod load_mod(const fs::path& dir) {
                 s.tint = c;
             }
             if (auto c = (*t)["cost"].value<std::int64_t>()) s.cost = int(*c);
+            s.meshes = resolve(dir, opt_str(*t, "meshes"));
+            s.texture = resolve(dir, opt_str(*t, "texture"));
+            if (s.meshes.empty() != s.texture.empty()) bad(where, "meshes and texture go together");
+            s.icon = resolve(dir, opt_str(*t, "icon"));
+            if (auto c = (*t)["addon"].value<std::int64_t>()) s.addon = int(*c);
             m.scenery.push_back(std::move(s));
         }
     if (auto* a = root["ride"].as_array())

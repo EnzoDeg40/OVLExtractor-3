@@ -12,6 +12,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace rct3mod {
 
@@ -63,6 +64,12 @@ inline std::string game_path(const fs::path& rel_common) {
     std::replace(s.begin(), s.end(), '/', '\\');
     return s;
 }
+
+struct ObjVertex {
+    float p[3], n[3], uv[2];
+};
+// Triangulated OBJ: v / vn / vt / f a/b/c (vt v measured from the top of the picture). TrainCar.cpp.
+std::vector<ObjVertex> read_obj(const fs::path& f);
 
 // DXT3 bytes of an upright image, stored bottom-up as the game's pages (PackArt.cpp).
 ovl::Bytes encode_dxt3_bytes(const ovl::img::Image& upright);

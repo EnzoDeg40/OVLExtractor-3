@@ -37,13 +37,6 @@ namespace rct3mod {
 
 using namespace ovl;
 
-namespace {
-
-struct ObjVertex {
-    float p[3], n[3], uv[2];
-};
-
-// Triangulated OBJ: v / vn / vt / f a/b/c (vt v measured from the top of the picture).
 std::vector<ObjVertex> read_obj(const fs::path& f) {
     std::ifstream in(f);
     if (!in) throw std::runtime_error("cannot read " + f.string());
@@ -81,6 +74,8 @@ std::vector<ObjVertex> read_obj(const fs::path& f) {
     if (out.empty()) throw std::runtime_error(f.string() + ": no faces");
     return out;
 }
+
+namespace {
 
 void le32(Bytes& b, std::size_t o, std::uint32_t v) {
     for (int k = 0; k < 4; ++k) b[o + std::size_t(k)] = std::uint8_t(v >> (8 * k));

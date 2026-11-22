@@ -48,6 +48,14 @@ struct SceneryItem {
     int                                 theme = 0;  // StyleIndex: 0 Vanilla, 1 Wild West, 2 Spooky…
     std::optional<std::array<float, 3>> tint;       // recolour the textures (0-255 RGB)
     std::optional<int>                  cost;
+    // New geometry: <meshes>/<shape>.obj for every LOD shape of the svd (the base's shs names, e.g.
+    // RideFenceFlexiHLOD.obj; triangulated, game axes, vt from the top of the picture), one sub-mesh each,
+    // textured by `texture` (power-of-two picture; its alpha becomes the ftx alpha plane when not opaque) under
+    // the first sub-mesh's shader (txs). Both or neither.
+    fs::path                            meshes;
+    fs::path                            texture;
+    fs::path                            icon;       // menu icon picture (64², transparent background)
+    std::optional<int>                  addon;      // sid addon_pack (1 Soaked!, 2 Wild!, 3 a 3rd pack…): list badge
 };
 
 // A tracked ride (trr pair under tracks/): the base's under a new name, in a
