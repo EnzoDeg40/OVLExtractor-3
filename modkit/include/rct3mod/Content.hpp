@@ -67,6 +67,8 @@ struct TrackedRide {
     std::string        track;        // use the track set tracks/coasters/<track> ([[trackset]]) instead of the base's
     std::string        track_from;   // (set by build_mod) the base track set's folder name, e.g. "Track21"
     std::string        track_pieces; // (set by build_mod) the [[trackset]]'s piece prefix: tks names renamed alike
+    std::string        platform;     // use the platform type <platform> ([[platform]]) instead of the base's
+    std::string        platform_from;// (set by build_mod) the base platform type, e.g. "standard"
 };
 
 // A train (Cars/CoasterCars/<base>): the base pair under a new name, the car
@@ -89,6 +91,10 @@ struct TrainCar {
     // than the base's, the seats (peep01…), bars and ride camera follow it.
     double                   lower = 0;
     std::vector<std::string> lower_bones;
+    // Station platform type: the train's (rit) platform string — the game takes it before the ride's — set to
+    // a [[platform]] name.
+    std::string              platform;
+    std::string              platform_from;  // (set by build_mod) the [[platform]]'s base type, e.g. "standard"
     fs::path                 folder;       // default: <base folder's parent>/<name>
 };
 
@@ -136,6 +142,19 @@ struct TrackSet {
 // names (without ":tks"); returns s unchanged when it is not a piece symbol.
 std::string rename_piece_symbol(const std::string& s, const std::vector<std::string>& piece_names, const std::string& prefix);
 std::vector<std::string> trackset_pieces(const fs::path& game_assets, const fs::path& base);
+// A station platform type (tracks/Platforms/<Style>/<type>: the <type> pair of sids, <type>_Textures and the
+// <type><Piece>_data pairs) copied as another type: every "<type>" in strings, symbols, references and file
+// names becomes <name> (case-insensitive; text keys :txt kept). The game builds the path from the trr's
+// platform string (Tracks\Platforms\<Style>\<type>); a ride uses it with [[ride]] platform = "<name>".
+struct Platform {
+    std::string                     name;
+    fs::path                        base;      // e.g. tracks/Platforms/Vanilla/standard
+    std::map<std::string, fs::path> textures;
+    fs::path                        meshes;    // as TrackSet::meshes (<meshes>/<base shape name>.obj)
+    std::vector<std::string>        mesh_ftx;
+    std::vector<std::string>        hide;
+};
+fs::path build_platform(const Platform& p, const fs::path& game_assets, const fs::path& out_assets);
 fs::path build_trackset(const TrackSet& ts, const fs::path& game_assets, const fs::path& out_assets);
 fs::path build_design(const Design& d, const fs::path& game_assets, const fs::path& out_assets);
 fs::path build_train(const TrainCar& t, const fs::path& game_assets, const fs::path& out_assets);

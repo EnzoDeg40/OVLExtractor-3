@@ -11,6 +11,7 @@
 #include "ovl/PairView.hpp"
 #include "ovl/TextOvl.hpp"
 
+#include <cctype>
 #include <cstdio>
 #include <map>
 #include <stdexcept>
@@ -18,6 +19,13 @@
 namespace rct3mod {
 
 using namespace ovl;
+
+namespace {
+std::string lower_ascii(std::string s) {
+    for (auto& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+}  // namespace
 
 fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, const fs::path& out_assets) {
     check_name(r.name, "ride name");
@@ -97,7 +105,9 @@ fs::path build_tracked_ride(const TrackedRide& r, const fs::path& game_assets, c
         auto it = renamed.find(s);
         if (it != renamed.end()) return it->second;
         auto st = strings.find(s);
-        return st == strings.end() ? rename_piece_symbol(s, pieces, r.track_pieces) : st->second;
+        if (st != strings.end()) return st->second;
+        if (!r.platform.empty() && lower_ascii(s) == lower_ascii(r.platform_from)) return r.platform;
+        return rename_piece_symbol(s, pieces, r.track_pieces);
     };
     h.rename_reference = [](const std::string& s) { return s; };
     h.patch_block = [&](std::uint32_t start, Bytes& data) {

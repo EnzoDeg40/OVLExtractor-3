@@ -161,6 +161,7 @@ Mod load_mod(const fs::path& dir) {
             if (auto c = (*t)["cost"].value<std::int64_t>()) r.cost = int(*c);
             r.trains = str_list(*t, "trains");
             r.track = opt_str(*t, "track");
+            r.platform = opt_str(*t, "platform");
             m.rides.push_back(std::move(r));
         }
     if (auto* a = root["train"].as_array())
@@ -183,6 +184,7 @@ Mod load_mod(const fs::path& dir) {
             c.name_text = opt_str(*t, "name_text");
             if (auto l = (*t)["lower"].value<double>()) c.lower = *l;
             c.lower_bones = str_list(*t, "lower_bones");
+            c.platform = opt_str(*t, "platform");
             c.folder = opt_str(*t, "folder");
             if (c.body.empty()) bad(where, "body = [bsh names]");
             m.trains.push_back(std::move(c));
@@ -204,6 +206,23 @@ Mod load_mod(const fs::path& dir) {
                 for (auto& [k, val] : *tx)
                     if (auto s = val.value<std::string>()) ts.textures[std::string(k.str())] = resolve(dir, *s);
             m.tracksets.push_back(std::move(ts));
+        }
+    if (auto* a = root["platform"].as_array())
+        for (std::size_t i = 0; i < a->size(); ++i) {
+            auto* t = (*a)[i].as_table();
+            const std::string where = "[[platform]] #" + std::to_string(i + 1);
+            if (!t) bad(where, "not a table");
+            Platform p;
+            p.name = req_str(*t, "name", where);
+            p.base = req_str(*t, "base", where);
+            if (auto* tx = (*t)["textures"].as_table())
+                for (auto& [k, val] : *tx)
+                    if (auto s = val.value<std::string>()) p.textures[std::string(k.str())] = resolve(dir, *s);
+            if (auto me = opt_str(*t, "meshes"); !me.empty()) p.meshes = resolve(dir, me);
+            p.mesh_ftx = str_list(*t, "mesh_ftx");
+            p.hide = str_list(*t, "hide");
+            if (!p.meshes.empty() && p.mesh_ftx.empty()) bad(where, "meshes needs mesh_ftx = [ftx names]");
+            m.platforms.push_back(std::move(p));
         }
     if (auto* a = root["design"].as_array())
         for (std::size_t i = 0; i < a->size(); ++i) {
@@ -229,7 +248,7 @@ Mod load_mod(const fs::path& dir) {
         if (p.index < 2) bad("[pack]", "index must be 2 or more (0 and 1 are Soaked! and Wild!)");
         m.pack = p;
     }
-    if (m.paths.empty() && m.scenery.empty() && m.rides.empty() && m.trains.empty() && m.designs.empty() && m.tracksets.empty() && !m.pack)
+    if (m.paths.empty() && m.scenery.empty() && m.rides.empty() && m.trains.empty() && m.designs.empty() && m.tracksets.empty() && m.platforms.empty() && !m.pack)
         bad("", "no [[path]], [[scenery]], [[ride]] or [pack]");
 
     // Names must not collide inside the mod (one Style pair per folder).
@@ -296,14 +315,25 @@ std::vector<fs::path> build_mod(const Mod& m, const fs::path& game_assets, const
     if (!preview.empty()) fs::create_directories(preview);
     for (auto& p : m.paths) build_path_type(p, game_assets, out_assets, preview);
     for (auto& s : m.scenery) build_scenery_item(s, game_assets, out_assets);
-    for (auto& t : m.trains) build_train(t, game_assets, out_assets);
+    for (auto t : m.trains) {
+        for (auto& p : m.platforms)
+            if (!t.platform.empty() && p.name == t.platform) t.platform_from = p.base.filename().string();
+        if (!t.platform.empty() && t.platform_from.empty())
+            throw std::runtime_error("train " + t.name + ": no [[platform]] named " + t.platform);
+        build_train(t, game_assets, out_assets);
+    }
     for (auto& ts : m.tracksets) build_trackset(ts, game_assets, out_assets);
+    for (auto& p : m.platforms) build_platform(p, game_assets, out_assets);
     for (auto r : m.rides) {
         for (auto& ts : m.tracksets)
             if (!r.track.empty() && ts.name == r.track) {
                 r.track_from = ts.base.filename().string();
                 r.track_pieces = ts.pieces;
             }
+        for (auto& p : m.platforms)
+            if (!r.platform.empty() && p.name == r.platform) r.platform_from = p.base.filename().string();
+        if (!r.platform.empty() && r.platform_from.empty())
+            throw std::runtime_error("ride " + r.name + ": no [[platform]] named " + r.platform);
         build_tracked_ride(r, game_assets, out_assets);
     }
     for (auto& d : m.designs) build_design(d, game_assets, out_assets);

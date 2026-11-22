@@ -41,6 +41,7 @@ struct Mod {
     std::vector<TrainCar>    trains;
     std::vector<Design>      designs;
     std::vector<TrackSet>    tracksets;
+    std::vector<Platform>    platforms;
     std::optional<ContentPack> pack;  // [pack] index / title
 };
 

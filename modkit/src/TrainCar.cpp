@@ -25,6 +25,7 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <map>
@@ -274,6 +275,7 @@ fs::path build_train(const TrainCar& t, const fs::path& game_assets, const fs::p
         if (it != sym.end()) return it->second;
         auto st = str.find(s);
         if (st != str.end()) return st->second;
+        if (!t.platform.empty() && lower(s) == lower(t.platform_from)) return t.platform;
         return s;
     };
     h.rename_reference = [](const std::string& s) { return s; };
@@ -422,6 +424,233 @@ std::string rename_piece_symbol(const std::string& s, const std::vector<std::str
     return s;
 }
 
+namespace {
+
+// What copy_set_pair does to one pair of a copied set (track set, platform).
+struct PairCopy {
+    std::function<std::string(const std::string&)> rename;      // every string / symbol
+    std::function<std::string(const std::string&)> rename_ref;  // file references
+    std::map<std::string, fs::path> textures;                    // ftx name -> picture (repainted)
+    fs::path                        meshes;                      // see TrackSet::meshes
+    std::vector<std::string>        mesh_ftx, hide;
+    // Repainted textures get this prefix ("<set>_"): the game resolves ftx names across overlays, the base set's
+    // users must keep the original texture.
+    std::string                     ftx_prefix;
+};
+
+void copy_set_pair(const fs::path& common, const fs::path& unique_, const fs::path& out_common,
+                   const fs::path& out_unique, const PairCopy& pc, std::set<std::string>& painted) {
+    std::array<OvlImage, 2> im{read_image_file(common), read_image_file(unique_)};
+    PairView v(im[0], im[1]);
+    struct Patch {
+        std::uint32_t addr;
+        Bytes         data;
+    };
+    std::vector<Patch> patches;
+    for (auto& o : v.objects()) {
+        if (o.tag != "ftx") continue;
+        auto it = pc.textures.find(base_name(o.name));
+        if (it == pc.textures.end()) continue;
+        const std::uint32_t info = o.data;
+        const int w = int(v.u32(info + 4)), h = int(v.u32(info + 8));
+        auto q = img::quantise(img::resize(img::read_image(it->second), w, h));
+        const std::uint32_t frame = *v.ptr(info + 0x20);
+        patches.push_back({*v.ptr(frame + 0x10), q.palette_bgra});
+        patches.push_back({*v.ptr(frame + 0x14), q.indices});
+        patches.push_back({info + 0x10, Bytes(4, 0)});
+        patches.push_back({frame + 0x0C, Bytes(4, 0)});
+        painted.insert(it->first);
+    }
+    // ---- new geometry (TrackSet::meshes) and hidden sub-meshes
+    struct MeshEdit {
+        std::uint32_t mesh;  // sub-mesh struct
+        const Bytes*  verts; // nullptr: one degenerate triangle
+        const Bytes*  idx;
+        bool          skinned;  // bsh: 44-byte VERTEX2, u16 indices (shs: 36-byte VERTEX, u32)
+    };
+    std::vector<MeshEdit> edits;
+    std::vector<std::unique_ptr<Bytes>> keep;  // buffers the edits point at
+    static const Bytes dead_v = [] {
+        Bytes b;
+        for (int k = 0; k < 3; ++k) {
+            Bytes e(36, 0);
+            lef(e, 16, 1.0f);           // normal (0, 1, 0)
+            le32(e, 24, 0xFFFFFFFF);    // colour
+            b.insert(b.end(), e.begin(), e.end());
+        }
+        return b;
+    }();
+    static const Bytes dead_i = [] {
+        Bytes b(12, 0);
+        le32(b, 4, 1);
+        le32(b, 8, 2);
+        return b;
+    }();
+    static const Bytes dead_v2 = [] {
+        Bytes b;
+        const float z[3] = {0, 0, 0}, up[3] = {0, 1, 0}, uv[2] = {0, 0};
+        for (int k = 0; k < 3; ++k) {
+            auto e = vertex2(z, up, uv, 0);
+            b.insert(b.end(), e.begin(), e.end());
+        }
+        return b;
+    }();
+    static const Bytes dead_i16 = [] {
+        Bytes b(6, 0);
+        b[2] = 1;
+        b[4] = 2;
+        return b;
+    }();
+    std::map<std::string, std::string> ftx_retarget;  // lower("x:ftx") -> first mesh ftx
+    if (!pc.meshes.empty() || !pc.hide.empty()) {
+        auto in = [](const std::vector<std::string>& l, const std::string& ftx) {
+            for (auto& x : l)
+                if (lower(x + ":ftx") == lower(ftx)) return true;
+            return false;
+        };
+        for (std::size_t k = 1; k < pc.mesh_ftx.size(); ++k)
+            ftx_retarget[lower(pc.mesh_ftx[k] + ":ftx")] = pc.mesh_ftx[0] + ":ftx";
+        for (auto& o : v.objects()) {
+            if (o.tag != "shs" && o.tag != "bsh") continue;
+            const bool skinned = o.tag == "bsh";  // animated pieces (station signals): geometry on bone 0
+            const std::string shape = base_name(o.name);
+            const fs::path objf = pc.meshes.empty() ? fs::path() : pc.meshes / (shape + ".obj");
+            const bool has_obj = !objf.empty() && fs::exists(objf);
+            std::vector<std::uint32_t> ms;
+            if (auto tp = v.ptr(o.data + 0x28))
+                for (std::uint32_t i = 0; v.u32(*tp + 4 * i) != 0xFFFFFFFFu; ++i) ms.push_back(*v.ptr(*tp + 4 * i));
+            const Bytes* nv = nullptr;
+            const Bytes* ni = nullptr;
+            float lo[3], hi[3];
+            for (int k = 0; k < 3; ++k) {
+                lo[k] = v.f32(o.data + 4 * std::uint32_t(k));
+                hi[k] = v.f32(o.data + 12 + 4 * std::uint32_t(k));
+            }
+            bool given = false;
+            std::uint32_t tv = 0, ti = 0;
+            for (auto m : ms) {
+                const std::string ftx = v.symref(m + 4).value_or("");
+                if (has_obj && !pc.mesh_ftx.empty() && in(pc.mesh_ftx, ftx)) {
+                    if (!given) {
+                        const auto tris = read_obj(objf);
+                        auto vb = std::make_unique<Bytes>();
+                        auto ib = std::make_unique<Bytes>();
+                        std::map<Bytes, std::uint32_t> seen;
+                        for (std::size_t i = 0; i < tris.size(); ++i) {
+                            for (int k = 0; k < 3; ++k) {
+                                lo[k] = std::min(lo[k], tris[i].p[k]);
+                                hi[k] = std::max(hi[k], tris[i].p[k]);
+                            }
+                            // identical vertices shared (the game skips a platform shs past ~1000 vertices)
+                            Bytes e;
+                            if (skinned) e = vertex2(tris[i].p, tris[i].n, tris[i].uv, 0);
+                            else {
+                                e.assign(36, 0);
+                                for (int k = 0; k < 3; ++k) {
+                                    lef(e, std::size_t(4 * k), tris[i].p[k]);
+                                    lef(e, std::size_t(12 + 4 * k), tris[i].n[k]);
+                                }
+                                le32(e, 24, 0xFFFFFFFF);
+                                lef(e, 28, tris[i].uv[0]);
+                                lef(e, 32, tris[i].uv[1]);
+                            }
+                            auto [it, fresh] = seen.try_emplace(e, std::uint32_t(vb->size() / e.size()));
+                            if (fresh) vb->insert(vb->end(), e.begin(), e.end());
+                            const std::uint32_t ix = it->second;
+                            if (skinned) {
+                                if (ix > 0xFFFF) throw std::runtime_error(objf.string() + ": over 65535 vertices");
+                                ib->push_back(std::uint8_t(ix & 0xFF));
+                                ib->push_back(std::uint8_t(ix >> 8));
+                            } else {
+                                Bytes x(4, 0);
+                                le32(x, 0, ix);
+                                ib->insert(ib->end(), x.begin(), x.end());
+                            }
+                        }
+                        nv = vb.get();
+                        ni = ib.get();
+                        keep.push_back(std::move(vb));
+                        keep.push_back(std::move(ib));
+                        edits.push_back({m, nv, ni, skinned});
+                        given = true;
+                    } else edits.push_back({m, nullptr, nullptr, skinned});
+                } else if (in(pc.hide, ftx)) edits.push_back({m, nullptr, nullptr, skinned});
+                else {
+                    tv += v.u32(m + 0x18);
+                    ti += v.u32(m + 0x1C);
+                    continue;
+                }
+                const MeshEdit& e = edits.back();
+                const std::uint32_t n = e.verts ? std::uint32_t(e.verts->size() / (skinned ? 44 : 36)) : 3;
+                const std::uint32_t ni_ = e.idx ? std::uint32_t(e.idx->size() / (skinned ? 2 : 4)) : 3;
+                tv += n;
+                ti += ni_;
+                Bytes c(8, 0);
+                le32(c, 0, n);
+                le32(c, 4, ni_);
+                patches.push_back({m + 0x18, c});
+            }
+            if (tv == 0 && ti == 0) continue;
+            Bytes hd(0x20, 0);
+            for (int k = 0; k < 3; ++k) {
+                lef(hd, std::size_t(4 * k), lo[k]);
+                lef(hd, std::size_t(12 + 4 * k), hi[k]);
+            }
+            le32(hd, 0x18, tv);
+            le32(hd, 0x1C, ti);
+            patches.push_back({o.data, hd});
+        }
+    }
+
+    CloneHooks h;
+    h.rename = [&](const std::string& s) {
+        auto it = ftx_retarget.find(lower(s));
+        const std::string r = it != ftx_retarget.end() ? it->second : s;
+        for (auto& [k, pic] : pc.textures)
+            if (lower(r) == lower(k + ":ftx")) return pc.ftx_prefix + r;
+        return it != ftx_retarget.end() ? r : pc.rename(s);
+    };
+    if (!edits.empty())
+        h.extend = [&](CloneContext& ctx) {
+            std::optional<BlockRef> dv, di, dv2, di2;
+            for (auto& e : edits) {
+                const BlockRef where = ctx.locate(*v.ptr(e.mesh + 0x20)).block;
+                BlockRef vb, ib;
+                if (e.verts) {
+                    vb = ctx.b.add_block(where.side, where.chunk, *e.verts);
+                    ib = ctx.b.add_block(where.side, where.chunk, *e.idx);
+                } else if (e.skinned) {
+                    if (!dv2) {
+                        dv2 = ctx.b.add_block(where.side, where.chunk, dead_v2);
+                        di2 = ctx.b.add_block(where.side, where.chunk, dead_i16);
+                    }
+                    vb = *dv2;
+                    ib = *di2;
+                } else {
+                    if (!dv) {
+                        dv = ctx.b.add_block(where.side, where.chunk, dead_v);
+                        di = ctx.b.add_block(where.side, where.chunk, dead_i);
+                    }
+                    vb = *dv;
+                    ib = *di;
+                }
+                ctx.b.set_pointer(ctx.locate(e.mesh + 0x20), Loc{vb, 0});
+                ctx.b.set_pointer(ctx.locate(e.mesh + 0x24), Loc{ib, 0});
+            }
+        };
+    h.rename_reference = pc.rename_ref;
+    h.patch_block = [&](std::uint32_t start, Bytes& data) {
+        for (auto& p : patches)
+            if (p.addr >= start && p.addr + p.data.size() <= start + data.size())
+                std::copy(p.data.begin(), p.data.end(), data.begin() + std::ptrdiff_t(p.addr - start));
+    };
+    auto out = clone_pair(im, h).build();
+    write_image_file(out[0], out_common);
+    write_image_file(out[1], out_unique);
+}
+
+}  // namespace
+
 fs::path build_trackset(const TrackSet& ts, const fs::path& game_assets, const fs::path& out_assets) {
     check_name(ts.name, "track set name");
     const std::vector<std::string> pieces = ts.pieces.empty() ? std::vector<std::string>{} : trackset_pieces(game_assets, ts.base);
@@ -441,175 +670,71 @@ fs::path build_trackset(const TrackSet& ts, const fs::path& game_assets, const f
         const std::string fn = e.path().filename().string();
         if (!ends_with(fn, ".common.ovl")) continue;
         const std::string stem = strip_suffix(fn, ".common.ovl");
-        std::array<OvlImage, 2> im{read_image_file(e.path()), read_image_file(src / (stem + ".unique.ovl"))};
-        PairView v(im[0], im[1]);
-        struct Patch {
-            std::uint32_t addr;
-            Bytes         data;
-        };
-        std::vector<Patch> patches;
-        for (auto& o : v.objects()) {
-            if (o.tag != "ftx") continue;
-            auto it = ts.textures.find(base_name(o.name));
-            if (it == ts.textures.end()) continue;
-            const std::uint32_t info = o.data;
-            const int w = int(v.u32(info + 4)), h = int(v.u32(info + 8));
-            auto q = img::quantise(img::resize(img::read_image(it->second), w, h));
-            const std::uint32_t frame = *v.ptr(info + 0x20);
-            patches.push_back({*v.ptr(frame + 0x10), q.palette_bgra});
-            patches.push_back({*v.ptr(frame + 0x14), q.indices});
-            patches.push_back({info + 0x10, Bytes(4, 0)});
-            patches.push_back({frame + 0x0C, Bytes(4, 0)});
-            painted.insert(it->first);
-        }
-        // ---- new geometry (TrackSet::meshes) and hidden sub-meshes
-        struct MeshEdit {
-            std::uint32_t mesh;  // sub-mesh struct
-            const Bytes*  verts; // nullptr: one degenerate triangle
-            const Bytes*  idx;
-        };
-        std::vector<MeshEdit> edits;
-        std::vector<std::unique_ptr<Bytes>> keep;  // buffers the edits point at
-        static const Bytes dead_v = [] {
-            Bytes b;
-            for (int k = 0; k < 3; ++k) {
-                Bytes e(36, 0);
-                lef(e, 16, 1.0f);           // normal (0, 1, 0)
-                le32(e, 24, 0xFFFFFFFF);    // colour
-                b.insert(b.end(), e.begin(), e.end());
-            }
-            return b;
-        }();
-        static const Bytes dead_i = [] {
-            Bytes b(12, 0);
-            le32(b, 4, 1);
-            le32(b, 8, 2);
-            return b;
-        }();
-        std::map<std::string, std::string> ftx_retarget;  // lower("x:ftx") -> first mesh ftx
-        if (!ts.meshes.empty() || !ts.hide.empty()) {
-            auto in = [](const std::vector<std::string>& l, const std::string& ftx) {
-                for (auto& x : l)
-                    if (lower(x + ":ftx") == lower(ftx)) return true;
-                return false;
-            };
-            for (std::size_t k = 1; k < ts.mesh_ftx.size(); ++k)
-                ftx_retarget[lower(ts.mesh_ftx[k] + ":ftx")] = ts.mesh_ftx[0] + ":ftx";
-            for (auto& o : v.objects()) {
-                if (o.tag != "shs") continue;
-                const std::string shape = base_name(o.name);
-                const fs::path objf = ts.meshes.empty() ? fs::path() : ts.meshes / (shape + ".obj");
-                const bool has_obj = !objf.empty() && fs::exists(objf);
-                std::vector<std::uint32_t> ms;
-                if (auto tp = v.ptr(o.data + 0x28))
-                    for (std::uint32_t i = 0; v.u32(*tp + 4 * i) != 0xFFFFFFFFu; ++i) ms.push_back(*v.ptr(*tp + 4 * i));
-                const Bytes* nv = nullptr;
-                const Bytes* ni = nullptr;
-                float lo[3], hi[3];
-                for (int k = 0; k < 3; ++k) {
-                    lo[k] = v.f32(o.data + 4 * std::uint32_t(k));
-                    hi[k] = v.f32(o.data + 12 + 4 * std::uint32_t(k));
-                }
-                bool given = false;
-                std::uint32_t tv = 0, ti = 0;
-                for (auto m : ms) {
-                    const std::string ftx = v.symref(m + 4).value_or("");
-                    if (has_obj && !ts.mesh_ftx.empty() && in(ts.mesh_ftx, ftx)) {
-                        if (!given) {
-                            const auto tris = read_obj(objf);
-                            auto vb = std::make_unique<Bytes>();
-                            auto ib = std::make_unique<Bytes>();
-                            for (std::size_t i = 0; i < tris.size(); ++i) {
-                                Bytes e(36, 0);
-                                for (int k = 0; k < 3; ++k) {
-                                    lef(e, std::size_t(4 * k), tris[i].p[k]);
-                                    lef(e, std::size_t(12 + 4 * k), tris[i].n[k]);
-                                    lo[k] = std::min(lo[k], tris[i].p[k]);
-                                    hi[k] = std::max(hi[k], tris[i].p[k]);
-                                }
-                                le32(e, 24, 0xFFFFFFFF);
-                                lef(e, 28, tris[i].uv[0]);
-                                lef(e, 32, tris[i].uv[1]);
-                                vb->insert(vb->end(), e.begin(), e.end());
-                                Bytes x(4, 0);
-                                le32(x, 0, std::uint32_t(i));
-                                ib->insert(ib->end(), x.begin(), x.end());
-                            }
-                            nv = vb.get();
-                            ni = ib.get();
-                            keep.push_back(std::move(vb));
-                            keep.push_back(std::move(ib));
-                            edits.push_back({m, nv, ni});
-                            given = true;
-                        } else edits.push_back({m, nullptr, nullptr});
-                    } else if (in(ts.hide, ftx)) edits.push_back({m, nullptr, nullptr});
-                    else {
-                        tv += v.u32(m + 0x18);
-                        ti += v.u32(m + 0x1C);
-                        continue;
-                    }
-                    const MeshEdit& e = edits.back();
-                    const std::uint32_t n = e.verts ? std::uint32_t(e.verts->size() / 36) : 3;
-                    tv += n;
-                    ti += n;
-                    Bytes c(8, 0);
-                    le32(c, 0, n);
-                    le32(c, 4, n);
-                    patches.push_back({m + 0x18, c});
-                }
-                if (tv == 0 && ti == 0) continue;
-                Bytes hd(0x20, 0);
-                for (int k = 0; k < 3; ++k) {
-                    lef(hd, std::size_t(4 * k), lo[k]);
-                    lef(hd, std::size_t(12 + 4 * k), hi[k]);
-                }
-                le32(hd, 0x18, tv);
-                le32(hd, 0x1C, ti);
-                patches.push_back({o.data, hd});
-            }
-        }
-
-        CloneHooks h;
-        h.rename = [&](const std::string& s) {
-            auto it = ftx_retarget.find(lower(s));
-            if (it != ftx_retarget.end()) return it->second;
-            return rename_piece_symbol(replace_all(s, base, ts.name), pieces, ts.pieces);
-        };
-        if (!edits.empty())
-            h.extend = [&](CloneContext& ctx) {
-                std::optional<BlockRef> dv, di;
-                for (auto& e : edits) {
-                    const BlockRef where = ctx.locate(*v.ptr(e.mesh + 0x20)).block;
-                    BlockRef vb, ib;
-                    if (e.verts) {
-                        vb = ctx.b.add_block(where.side, where.chunk, *e.verts);
-                        ib = ctx.b.add_block(where.side, where.chunk, *e.idx);
-                    } else {
-                        if (!dv) {
-                            dv = ctx.b.add_block(where.side, where.chunk, dead_v);
-                            di = ctx.b.add_block(where.side, where.chunk, dead_i);
-                        }
-                        vb = *dv;
-                        ib = *di;
-                    }
-                    ctx.b.set_pointer(ctx.locate(e.mesh + 0x20), Loc{vb, 0});
-                    ctx.b.set_pointer(ctx.locate(e.mesh + 0x24), Loc{ib, 0});
-                }
-            };
-        h.rename_reference = [&](const std::string& s) { return replace_all(s, base, ts.name); };
-        h.patch_block = [&](std::uint32_t start, Bytes& data) {
-            for (auto& p : patches)
-                if (p.addr >= start && p.addr + p.data.size() <= start + data.size())
-                    std::copy(p.data.begin(), p.data.end(), data.begin() + std::ptrdiff_t(p.addr - start));
-        };
-        auto out = clone_pair(im, h).build();
+        PairCopy pc;
+        pc.rename = [&](const std::string& s) { return rename_piece_symbol(replace_all(s, base, ts.name), pieces, ts.pieces); };
+        pc.rename_ref = [&](const std::string& s) { return replace_all(s, base, ts.name); };
+        pc.textures = ts.textures;
+        pc.meshes = ts.meshes;
+        pc.mesh_ftx = ts.mesh_ftx;
+        pc.hide = ts.hide;
+        pc.ftx_prefix = ts.name + "_";
         const std::string ostem = replace_all(stem, base, ts.name);
-        write_image_file(out[0], out_assets / folder / (ostem + ".common.ovl"));
-        write_image_file(out[1], out_assets / folder / (ostem + ".unique.ovl"));
+        copy_set_pair(e.path(), src / (stem + ".unique.ovl"), out_assets / folder / (ostem + ".common.ovl"),
+                      out_assets / folder / (ostem + ".unique.ovl"), pc, painted);
     }
     for (auto& [name, pic] : ts.textures)
         if (!painted.count(name)) throw std::runtime_error("track set " + ts.name + ": no " + name + ":ftx in " + ts.base.string());
     return folder;
+}
+
+
+namespace {
+std::string replace_ci(const std::string& s, const std::string& from, const std::string& to) {
+    const std::string ls = lower(s), lf = lower(from);
+    std::string out;
+    std::size_t i = 0;
+    for (std::size_t j; (j = ls.find(lf, i)) != std::string::npos; i = j + lf.size()) out += s.substr(i, j - i) + to;
+    return out + s.substr(i);
+}
+}  // namespace
+
+fs::path build_platform(const Platform& p, const fs::path& game_assets, const fs::path& out_assets) {
+    check_name(p.name, "platform name");
+    const fs::path dir = game_assets / p.base.parent_path();
+    const std::string type = p.base.filename().string(), ltype = lower(type);
+    if (!fs::is_directory(dir)) throw std::runtime_error("platform: no folder " + p.base.parent_path().string());
+    fs::create_directories(out_assets / p.base.parent_path());
+    PairCopy pc;
+    pc.rename = [&](const std::string& s) { return ends_with(lower(s), ":txt") ? s : replace_ci(s, type, p.name); };
+    pc.rename_ref = [&](const std::string& s) { return replace_ci(s, type, p.name); };
+    pc.textures = p.textures;
+    pc.meshes = p.meshes;
+    pc.mesh_ftx = p.mesh_ftx;
+    pc.hide = p.hide;
+    pc.ftx_prefix = p.name + "_";
+    std::set<std::string> painted;
+    int n = 0;
+    for (auto& e : fs::directory_iterator(dir)) {
+        const std::string fn = e.path().filename().string();
+        if (!ends_with(lower(fn), ".common.ovl")) continue;
+        const std::string stem = fn.substr(0, fn.size() - std::string(".common.ovl").size());
+        const std::string ls = lower(stem);
+        if (ls.compare(0, ltype.size(), ltype) != 0) continue;
+        const std::string rest = ls.substr(ltype.size());
+        if (!(rest.empty() || rest == "_textures" || rest.rfind("start", 0) == 0 || rest.rfind("end", 0) == 0 ||
+              rest.rfind("middle", 0) == 0))
+            continue;  // StandardWater… is another type
+        fs::path uq = dir / (stem + ".unique.ovl");
+        if (!fs::exists(uq)) uq = dir / (stem + ".Unique.ovl");
+        const std::string ostem = replace_ci(stem, type, p.name);
+        copy_set_pair(e.path(), uq, out_assets / p.base.parent_path() / (ostem + ".common.ovl"),
+                      out_assets / p.base.parent_path() / (ostem + ".unique.ovl"), pc, painted);
+        ++n;
+    }
+    if (!n) throw std::runtime_error("platform: no " + type + " pairs in " + p.base.parent_path().string());
+    for (auto& [name, pic] : p.textures)
+        if (!painted.count(name)) throw std::runtime_error("platform " + p.name + ": no " + name + ":ftx in " + type);
+    return p.base.parent_path();
 }
 
 }  // namespace rct3mod
