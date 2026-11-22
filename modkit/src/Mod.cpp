@@ -194,6 +194,10 @@ Mod load_mod(const fs::path& dir) {
             ts.name = req_str(*t, "name", where);
             ts.base = req_str(*t, "base", where);
             ts.pieces = opt_str(*t, "pieces");
+            if (auto me = opt_str(*t, "meshes"); !me.empty()) ts.meshes = resolve(dir, me);
+            ts.mesh_ftx = str_list(*t, "mesh_ftx");
+            ts.hide = str_list(*t, "hide");
+            if (!ts.meshes.empty() && ts.mesh_ftx.empty()) bad(where, "meshes needs mesh_ftx = [ftx names]");
             if (auto* tx = (*t)["textures"].as_table())
                 for (auto& [k, val] : *tx)
                     if (auto s = val.value<std::string>()) ts.textures[std::string(k.str())] = resolve(dir, *s);

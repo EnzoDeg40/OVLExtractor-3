@@ -25,6 +25,8 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <memory>
+#include <optional>
 #include <map>
 #include <set>
 #include <sstream>
@@ -440,8 +442,140 @@ fs::path build_trackset(const TrackSet& ts, const fs::path& game_assets, const f
             patches.push_back({frame + 0x0C, Bytes(4, 0)});
             painted.insert(it->first);
         }
+        // ---- new geometry (TrackSet::meshes) and hidden sub-meshes
+        struct MeshEdit {
+            std::uint32_t mesh;  // sub-mesh struct
+            const Bytes*  verts; // nullptr: one degenerate triangle
+            const Bytes*  idx;
+        };
+        std::vector<MeshEdit> edits;
+        std::vector<std::unique_ptr<Bytes>> keep;  // buffers the edits point at
+        static const Bytes dead_v = [] {
+            Bytes b;
+            for (int k = 0; k < 3; ++k) {
+                Bytes e(36, 0);
+                lef(e, 16, 1.0f);           // normal (0, 1, 0)
+                le32(e, 24, 0xFFFFFFFF);    // colour
+                b.insert(b.end(), e.begin(), e.end());
+            }
+            return b;
+        }();
+        static const Bytes dead_i = [] {
+            Bytes b(12, 0);
+            le32(b, 4, 1);
+            le32(b, 8, 2);
+            return b;
+        }();
+        std::map<std::string, std::string> ftx_retarget;  // lower("x:ftx") -> first mesh ftx
+        if (!ts.meshes.empty() || !ts.hide.empty()) {
+            auto in = [](const std::vector<std::string>& l, const std::string& ftx) {
+                for (auto& x : l)
+                    if (lower(x + ":ftx") == lower(ftx)) return true;
+                return false;
+            };
+            for (std::size_t k = 1; k < ts.mesh_ftx.size(); ++k)
+                ftx_retarget[lower(ts.mesh_ftx[k] + ":ftx")] = ts.mesh_ftx[0] + ":ftx";
+            for (auto& o : v.objects()) {
+                if (o.tag != "shs") continue;
+                const std::string shape = base_name(o.name);
+                const fs::path objf = ts.meshes.empty() ? fs::path() : ts.meshes / (shape + ".obj");
+                const bool has_obj = !objf.empty() && fs::exists(objf);
+                std::vector<std::uint32_t> ms;
+                if (auto tp = v.ptr(o.data + 0x28))
+                    for (std::uint32_t i = 0; v.u32(*tp + 4 * i) != 0xFFFFFFFFu; ++i) ms.push_back(*v.ptr(*tp + 4 * i));
+                const Bytes* nv = nullptr;
+                const Bytes* ni = nullptr;
+                float lo[3], hi[3];
+                for (int k = 0; k < 3; ++k) {
+                    lo[k] = v.f32(o.data + 4 * std::uint32_t(k));
+                    hi[k] = v.f32(o.data + 12 + 4 * std::uint32_t(k));
+                }
+                bool given = false;
+                std::uint32_t tv = 0, ti = 0;
+                for (auto m : ms) {
+                    const std::string ftx = v.symref(m + 4).value_or("");
+                    if (has_obj && !ts.mesh_ftx.empty() && in(ts.mesh_ftx, ftx)) {
+                        if (!given) {
+                            const auto tris = read_obj(objf);
+                            auto vb = std::make_unique<Bytes>();
+                            auto ib = std::make_unique<Bytes>();
+                            for (std::size_t i = 0; i < tris.size(); ++i) {
+                                Bytes e(36, 0);
+                                for (int k = 0; k < 3; ++k) {
+                                    lef(e, std::size_t(4 * k), tris[i].p[k]);
+                                    lef(e, std::size_t(12 + 4 * k), tris[i].n[k]);
+                                    lo[k] = std::min(lo[k], tris[i].p[k]);
+                                    hi[k] = std::max(hi[k], tris[i].p[k]);
+                                }
+                                le32(e, 24, 0xFFFFFFFF);
+                                lef(e, 28, tris[i].uv[0]);
+                                lef(e, 32, tris[i].uv[1]);
+                                vb->insert(vb->end(), e.begin(), e.end());
+                                Bytes x(4, 0);
+                                le32(x, 0, std::uint32_t(i));
+                                ib->insert(ib->end(), x.begin(), x.end());
+                            }
+                            nv = vb.get();
+                            ni = ib.get();
+                            keep.push_back(std::move(vb));
+                            keep.push_back(std::move(ib));
+                            edits.push_back({m, nv, ni});
+                            given = true;
+                        } else edits.push_back({m, nullptr, nullptr});
+                    } else if (in(ts.hide, ftx)) edits.push_back({m, nullptr, nullptr});
+                    else {
+                        tv += v.u32(m + 0x18);
+                        ti += v.u32(m + 0x1C);
+                        continue;
+                    }
+                    const MeshEdit& e = edits.back();
+                    const std::uint32_t n = e.verts ? std::uint32_t(e.verts->size() / 36) : 3;
+                    tv += n;
+                    ti += n;
+                    Bytes c(8, 0);
+                    le32(c, 0, n);
+                    le32(c, 4, n);
+                    patches.push_back({m + 0x18, c});
+                }
+                if (tv == 0 && ti == 0) continue;
+                Bytes hd(0x20, 0);
+                for (int k = 0; k < 3; ++k) {
+                    lef(hd, std::size_t(4 * k), lo[k]);
+                    lef(hd, std::size_t(12 + 4 * k), hi[k]);
+                }
+                le32(hd, 0x18, tv);
+                le32(hd, 0x1C, ti);
+                patches.push_back({o.data, hd});
+            }
+        }
+
         CloneHooks h;
-        h.rename = [&](const std::string& s) { return rename_piece_symbol(replace_all(s, base, ts.name), pieces, ts.pieces); };
+        h.rename = [&](const std::string& s) {
+            auto it = ftx_retarget.find(lower(s));
+            if (it != ftx_retarget.end()) return it->second;
+            return rename_piece_symbol(replace_all(s, base, ts.name), pieces, ts.pieces);
+        };
+        if (!edits.empty())
+            h.extend = [&](CloneContext& ctx) {
+                std::optional<BlockRef> dv, di;
+                for (auto& e : edits) {
+                    const BlockRef where = ctx.locate(*v.ptr(e.mesh + 0x20)).block;
+                    BlockRef vb, ib;
+                    if (e.verts) {
+                        vb = ctx.b.add_block(where.side, where.chunk, *e.verts);
+                        ib = ctx.b.add_block(where.side, where.chunk, *e.idx);
+                    } else {
+                        if (!dv) {
+                            dv = ctx.b.add_block(where.side, where.chunk, dead_v);
+                            di = ctx.b.add_block(where.side, where.chunk, dead_i);
+                        }
+                        vb = *dv;
+                        ib = *di;
+                    }
+                    ctx.b.set_pointer(ctx.locate(e.mesh + 0x20), Loc{vb, 0});
+                    ctx.b.set_pointer(ctx.locate(e.mesh + 0x24), Loc{ib, 0});
+                }
+            };
         h.rename_reference = [&](const std::string& s) { return replace_all(s, base, ts.name); };
         h.patch_block = [&](std::uint32_t start, Bytes& data) {
             for (auto& p : patches)

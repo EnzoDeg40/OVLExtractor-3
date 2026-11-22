@@ -120,6 +120,13 @@ struct TrackSet {
     // get their first letters overwritten by it (same length: "MC" -> MCraight:tks), so they differ from the
     // base set's. Empty: names kept.
     std::string                     pieces;
+    // New piece geometry: <meshes>/<Shape>.obj (e.g. Straight_HI.obj, the base's shs name; triangulated, game
+    // axes, vt measured from the top of the picture) replaces the sub-meshes textured by the first ftx of
+    // mesh_ftx; sub-meshes textured by the others are emptied and pointed at that first ftx. Sub-meshes
+    // textured by a `hide` ftx are emptied (one degenerate triangle).
+    fs::path                        meshes;
+    std::vector<std::string>        mesh_ftx;
+    std::vector<std::string>        hide;
 };
 // The renamer of a track set's piece symbols (see TrackSet::pieces): `piece_names` are the base set's tks
 // names (without ":tks"); returns s unchanged when it is not a piece symbol.
